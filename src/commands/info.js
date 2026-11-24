@@ -1,6 +1,5 @@
-import fs from 'node:fs';
 import os from 'node:os';
-import { appendSignature, formatMs, formatDate } from '../utils.js';
+import { formatMs, formatDate } from '../utils.js';
 
 const BOX_TOP = '┏╾═╼❋╾═╼⟡╾═╼❋╾═╼┓';
 const BOX_HEADER = '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫';
@@ -87,16 +86,6 @@ function renderMenu(ctx, title, sections) {
 }
 
 async function sendMenu(ctx, text) {
-  const logo = ctx.config.botLogo;
-  const caption = appendSignature(text, ctx.config.botSignature);
-  if (caption.length <= 1024 && logo && fs.existsSync(logo)) {
-    try {
-      return await ctx.send({
-        image: fs.readFileSync(logo),
-        caption
-      });
-    } catch {}
-  }
   return ctx.reply(text);
 }
 

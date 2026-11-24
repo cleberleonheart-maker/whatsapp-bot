@@ -98,7 +98,7 @@ test('comando status usa a versão automática', async () => {
   assert.match(ctx.sent[0].payload.text, /Versão: 1\.0\.42/);
 });
 
-test('comando ajuda envia logo do bot junto com o menu', async () => {
+test('comando ajuda envia menu em texto com assinatura', async () => {
   const ctx = makeCtx('!ajuda', {
     config: {
       timezone: 'America/Sao_Paulo',
@@ -110,9 +110,8 @@ test('comando ajuda envia logo do bot junto com o menu', async () => {
 
   await findCommand('ajuda').run(ctx);
 
-  assert.ok(Buffer.isBuffer(ctx.sent[0].payload.image));
-  assert.match(ctx.sent[0].payload.caption, /┏╾═╼❋/);
-  assert.match(ctx.sent[0].payload.caption, /— 🔥 \*Fênix\*/);
+  assert.ok(!ctx.sent[0].payload.image);
+  assert.match(ctx.sent[0].payload.text, /┏╾═╼❋/);
 });
 
 test('comando antilink alterna configuração do grupo', async () => {

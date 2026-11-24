@@ -8,13 +8,23 @@ import { log } from './logger.js';
 
 const cooldowns = new Map();
 
+function unwrapMessage(message = {}) {
+  return message.ephemeralMessage?.message ||
+    message.viewOnceMessage?.message ||
+    message.viewOnceMessageV2?.message ||
+    message.viewOnceMessageV2Extension?.message ||
+    message.documentWithCaptionMessage?.message ||
+    message;
+}
+
 function extractText(message = {}) {
-  return message.conversation ||
-    message.extendedTextMessage?.text ||
-    message.imageMessage?.caption ||
-    message.videoMessage?.caption ||
-    message.audioMessage?.caption ||
-    message.documentMessage?.caption ||
+  const m = unwrapMessage(message);
+  return m.conversation ||
+    m.extendedTextMessage?.text ||
+    m.imageMessage?.caption ||
+    m.videoMessage?.caption ||
+    m.audioMessage?.caption ||
+    m.documentMessage?.caption ||
     '';
 }
 

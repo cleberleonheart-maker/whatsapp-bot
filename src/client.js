@@ -44,14 +44,20 @@ async function sendHealthAlert(sock, text, key = text) {
   }
 }
 
-async function syncBotName(sock) {
+async function syncBotName(sock, attempt = 0) {
   try {
     if (typeof sock.updateProfileName === 'function' && config.botName) {
       await sock.updateProfileName(config.botName);
       log.dim(`Nome do perfil: ${config.botName}`);
     }
   } catch (error) {
-    log.warn(`Não foi possível atualizar o nome do perfil: ${error.message}`);
+    const msg = String(error?.message || error);
+    if (/app state key not present/i.test(msg) && attempt < 3) {
+      log.dim('Nome do perfil adiado: aguardando sincronização do app state.');
+      setTimeout(() => syncBotName(sock, attempt + 1).catch(() => {}), 30000).unref?.();
+      return;
+    }
+    log.warn(`Não foi possível atualizar o nome do perfil: ${msg}`);
   }
 }
 
@@ -186,6 +192,7 @@ export async function connect() {
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (config.logIncomingMessages) log.dim(`UPSERT type=${type} count=${messages?.length || 0}`);
     if (type !== 'notify' && type !== 'append') return;
     for (const msg of messages || []) {
       if (!msg?.message) continue;
@@ -214,7 +221,8 @@ export async function connect() {
         const blocked = await moderate(sock, msg, jid);
         if (blocked) continue;
         handleAutoResponse(sock, msg, jid);
-        if (msg.message?.imageMessage && store.group(jid).autofigu) {
+        const m = unwrapMessage(msg.message);
+        if (m?.imageMessage && store.group(jid).autofigu) {
           autoSticker(sock, msg, jid);
         }
       }
@@ -225,11 +233,23 @@ export async function connect() {
   return sock;
 }
 
+function unwrapMessage(message = {}) {
+  return message?.ephemeralMessage?.message ||
+    message?.viewOnceMessage?.message ||
+    message?.viewOnceMessageV2?.message ||
+    message?.viewOnceMessageV2Extension?.message ||
+    message?.documentWithCaptionMessage?.message ||
+    message || {};
+}
+
 function messageText(msg) {
-  return msg.message?.conversation ||
-    msg.message?.extendedTextMessage?.text ||
-    msg.message?.imageMessage?.caption ||
-    msg.message?.videoMessage?.caption || '';
+  const m = unwrapMessage(msg.message);
+  return m.conversation ||
+    m.extendedTextMessage?.text ||
+    m.imageMessage?.caption ||
+    m.videoMessage?.caption ||
+    m.audioMessage?.caption ||
+    m.documentMessage?.caption || '';
 }
 
 function linkIsAllowed(text, domains = []) {
