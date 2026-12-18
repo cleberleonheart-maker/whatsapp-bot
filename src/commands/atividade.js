@@ -30,7 +30,7 @@ export const activityCommands = [
         return `${medal} ${label(ctx, entry.userId)} — ${entry.total} ações (${entry.messages} msg, ${entry.commands} cmd)`;
       });
       return ctx.reply(`🏆 *Membros mais ativos*\n\n${lines.join('\n')}`);
-    }
+    },
   },
   {
     name: 'inativos',
@@ -45,14 +45,17 @@ export const activityCommands = [
         return ctx.reply('Este recurso não está disponível no momento.');
       }
       const threshold = Math.min(100, Math.max(1, number(ctx.args[0], 5)));
-      const members = ctx.store.inactiveMembers(ctx.jid, ctx.groupMembers || ctx.groupMetadata?.participants || [], threshold);
+      const members = ctx.store.inactiveMembers(
+        ctx.jid,
+        ctx.groupMembers || ctx.groupMetadata?.participants || [],
+        threshold
+      );
       if (!members.length) return ctx.reply('Nenhum membro abaixo desse limite.');
       const lines = members.slice(0, 30).map((member) => `• ${label(ctx, member.id)}`);
       const extra = members.length > 30 ? `\n\n… e mais ${members.length - 30} membro(s).` : '';
-      return ctx.reply(
-        `😴 *Membros com menos de ${threshold} ações*\n\n${lines.join('\n')}${extra}`,
-        { mentions: members.slice(0, 30).map((member) => member.id) }
-      );
-    }
-  }
+      return ctx.reply(`😴 *Membros com menos de ${threshold} ações*\n\n${lines.join('\n')}${extra}`, {
+        mentions: members.slice(0, 30).map((member) => member.id),
+      });
+    },
+  },
 ];

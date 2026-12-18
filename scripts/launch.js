@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const localNode = path.resolve(process.env.HOME || '', '.node20/node_modules/node/bin/node');
 const currentMajor = Number(process.versions.node.split('.')[0]);
-const nodeBin = currentMajor >= 20 ? process.execPath : (fs.existsSync(localNode) ? localNode : null);
+const nodeBin = currentMajor >= 20 ? process.execPath : fs.existsSync(localNode) ? localNode : null;
 
 if (!nodeBin) {
   console.error('É necessário Node.js 20+. Instale com: nvm install 20 && nvm use 20');

@@ -6,32 +6,61 @@ function makeStore() {
   const users = new Map();
   const sessions = new Map();
   return {
-    users, sessions,
+    users,
+    sessions,
     stats: { messages: 0, commands: 0, startedAt: Date.now() },
     user(jid) {
       if (!users.has(jid)) {
         users.set(jid, {
-          xp: 0, messages: 0, commands: 0, level: 1, wins: 0,
-          coins: 100, streak: 0, titles: [], activeTitle: null,
-          inventory: {}, rpg: null, lastDaily: 0
+          xp: 0,
+          messages: 0,
+          commands: 0,
+          level: 1,
+          wins: 0,
+          coins: 100,
+          streak: 0,
+          titles: [],
+          activeTitle: null,
+          inventory: {},
+          rpg: null,
+          lastDaily: 0,
         });
       }
       return users.get(jid);
     },
-    addCoins(jid, amount) { this.user(jid).coins += amount; },
+    addCoins(jid, amount) {
+      this.user(jid).coins += amount;
+    },
     spendCoins(jid, amount) {
       if (this.user(jid).coins < amount) return false;
       this.user(jid).coins -= amount;
       return true;
     },
-    addXp(jid, amount) { this.user(jid).xp += amount; return { level: 1, leveledUp: false }; },
-    ranking() { return []; },
-    group() { return { antilink: false, filter: false, welcome: true, welcomeText: 'Olá @user' }; },
-    getSession(key) { return sessions.get(key) || null; },
-    session(key, value) { sessions.set(key, { ...value }); return sessions.get(key); },
-    touchSession(key, value) { Object.assign(sessions.get(key), value); return sessions.get(key); },
-    deleteSession(key) { sessions.delete(key); },
-    constructor: { xpForLevel: (level) => (level - 1) ** 2 * 100 }
+    addXp(jid, amount) {
+      this.user(jid).xp += amount;
+      return { level: 1, leveledUp: false };
+    },
+    ranking() {
+      return [];
+    },
+    group() {
+      return { antilink: false, filter: false, welcome: true, welcomeText: 'Olá @user' };
+    },
+    getSession(key) {
+      return sessions.get(key) || null;
+    },
+    session(key, value) {
+      sessions.set(key, { ...value });
+      return sessions.get(key);
+    },
+    touchSession(key, value) {
+      Object.assign(sessions.get(key), value);
+      return sessions.get(key);
+    },
+    deleteSession(key) {
+      sessions.delete(key);
+    },
+    constructor: { xpForLevel: (level) => (level - 1) ** 2 * 100 },
   };
 }
 
@@ -41,24 +70,35 @@ function makeCtx(options = {}) {
   const jid = options.jid || '120363000000000001@g.us';
   const sent = [];
   const ctx = {
-    store, sent, sender, jid, registry: commands, isGroup: jid.endsWith('@g.us'), isAdmin: true, isOwner: false,
-    prefix: '!', args: options.args || [], text: options.text || '',
+    store,
+    sent,
+    sender,
+    jid,
+    registry: commands,
+    isGroup: jid.endsWith('@g.us'),
+    isAdmin: true,
+    isOwner: false,
+    prefix: '!',
+    args: options.args || [],
+    text: options.text || '',
     config: { timezone: 'America/Sao_Paulo', botName: 'BrincaBot' },
     sock: { sendMessage: async () => ({}) },
     msg: {
       key: { remoteJid: jid, participant: sender },
       message: {
         extendedTextMessage: {
-          contextInfo: { mentionedJid: options.mentioned || [] }
-        }
-      }
+          contextInfo: { mentionedJid: options.mentioned || [] },
+        },
+      },
     },
     reply: async (text, opts = {}) => {
       sent.push({ text, opts });
       return { key: {} };
     },
-    send: async (payload) => { sent.push({ payload }); },
-    react: async () => {}
+    send: async (payload) => {
+      sent.push({ payload });
+    },
+    react: async () => {},
   };
   return ctx;
 }
@@ -117,6 +157,14 @@ test('novos jogos: bingo e caça ao tesouro', async () => {
   ctx = await run('bingo', { store: ctx.store });
   assert.match(ctx.sent[0].text, /Número sorteado/);
 
+  const bingoStore = makeStore();
+  ctx = await run('bingo', { store: bingoStore });
+  const sessionKey = `${ctx.jid}:${ctx.sender}:bingo`;
+  bingoStore.getSession(sessionKey).drawn = Array.from({ length: 75 }, (_, index) => index + 1);
+  ctx = await run('bingo', { store: bingoStore });
+  assert.match(ctx.sent[0].text, /Todos os números/);
+  assert.equal(bingoStore.getSession(sessionKey), null);
+
   const store = makeStore();
   ctx = await run('tesouro', { store });
   assert.match(ctx.sent[0].text, /Caça ao tesouro iniciada/);
@@ -132,7 +180,7 @@ test('novos jogos: quem é mais com votação', async () => {
     store: makeStore(),
     mentioned,
     text: 'Quem é mais engraçado?',
-    args: []
+    args: [],
   });
   assert.match(ctx.sent[0].text, /Quem é mais/);
   ctx = await run('quememais', { store: ctx.store, mentioned, args: ['1'], sender: '5533333333333@s.whatsapp.net' });
@@ -142,8 +190,12 @@ test('novos jogos: quem é mais com votação', async () => {
 });
 
 test('mídia: comandos registrados e ajuda os lista', async () => {
-  const ctx = await run('ajuda', { text: 'tudo' });
-  assert.match(ctx.sent[0].text, /figurinhaanimada/);
-  assert.match(ctx.sent[0].text, /𝐄𝐂𝐎𝐍𝐎𝐌𝐈𝐀/);
-  assert.match(ctx.sent[0].text, /𝐑𝐏𝐆/);
+  let menu = '';
+  for (let page = 1; page <= 12; page += 1) {
+    const ctx = await run('ajuda', { text: `tudo ${page}` });
+    menu += `${ctx.sent[0].text}\n`;
+  }
+  assert.match(menu, /figurinhaanimada/);
+  assert.match(menu, /𝐄𝐂𝐎𝐍𝐎𝐌𝐈𝐀/);
+  assert.match(menu, /𝐑𝐏𝐆/);
 });

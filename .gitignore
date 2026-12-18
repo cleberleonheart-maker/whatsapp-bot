@@ -1,6 +1,7 @@
 node_modules/
 auth_info/
 data/runtime/
+data/auth-backups/
 .env
 npm-install*.log
 node20-install.log

@@ -4,7 +4,7 @@ import { parseCityQuery, pickPlace } from '../src/commands/utilidades.js';
 
 const results = [
   { name: 'Alvorada', admin1: 'Rio Grande do Sul', country: 'Brasil' },
-  { name: 'Alvorada', admin1: 'Tocantins', country: 'Brasil' }
+  { name: 'Alvorada', admin1: 'Tocantins', country: 'Brasil' },
 ];
 
 test('clima: interpreta cidade com UF', () => {

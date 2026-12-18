@@ -31,7 +31,7 @@ try {
   for (const plan of result.plans.filter((item) => item.changed)) {
     console.log(
       `${path.basename(plan.file)}: ${plan.before} -> ${plan.after} sessão(ões), ` +
-        `${plan.removed} removida(s), abertas ${plan.openBefore} -> ${plan.openAfter}`,
+        `${plan.removed} removida(s), abertas ${plan.openBefore} -> ${plan.openAfter}`
     );
   }
 

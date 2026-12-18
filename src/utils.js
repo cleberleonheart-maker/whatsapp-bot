@@ -8,7 +8,9 @@ function escapeRegExp(value) {
 
 export function matchesBadWord(group, text) {
   const badWords = [...BAD_WORDS, ...(group?.customBadWords || [])];
-  return badWords.some((word) => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(word)}($|[^\\p{L}\\p{N}])`, 'iu').test(String(text || '')));
+  return badWords.some((word) =>
+    new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(word)}($|[^\\p{L}\\p{N}])`, 'iu').test(String(text || ''))
+  );
 }
 
 export function appendSignature(text, signature = '') {
@@ -53,6 +55,109 @@ export function jidToNumber(jid = '') {
   return String(jid).split('@')[0].replace(/\D/g, '');
 }
 
+export function isNonChatMessage(msg = {}) {
+  const jid = msg?.key?.remoteJid || '';
+  return jid === 'status@broadcast' || jid.endsWith('@newsletter');
+}
+
+export function isOwnerNumber(ownerNumber = '', number = '') {
+  if (!ownerNumber || !number) return false;
+  return number === ownerNumber || number.startsWith(ownerNumber);
+}
+
+export class TtlMap {
+  constructor(ttlMs = 10 * 60 * 1000, maxSize = 1000) {
+    this.ttlMs = ttlMs;
+    this.maxSize = maxSize;
+    this.entries = new Map();
+  }
+
+  prune(now = Date.now()) {
+    for (const [key, entry] of this.entries) {
+      if (entry.expiresAt <= now) this.entries.delete(key);
+    }
+  }
+
+  set(key, value) {
+    this.prune();
+    this.entries.set(key, { value, expiresAt: Date.now() + this.ttlMs });
+    while (this.entries.size > this.maxSize) {
+      this.entries.delete(this.entries.keys().next().value);
+    }
+    return this;
+  }
+
+  get(key) {
+    const entry = this.entries.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAt <= Date.now()) {
+      this.entries.delete(key);
+      return undefined;
+    }
+    return entry.value;
+  }
+
+  has(key) {
+    return this.get(key) !== undefined;
+  }
+
+  delete(key) {
+    return this.entries.delete(key);
+  }
+
+  clear() {
+    this.entries.clear();
+  }
+
+  get size() {
+    this.prune();
+    return this.entries.size;
+  }
+}
+
+export const LIMITS = {
+  autoResponses: 50,
+  autoTrigger: 80,
+  autoResponse: 500,
+  rules: 30,
+  rule: 300,
+  badWords: 100,
+  badWord: 60,
+  domains: 50,
+  reminder: 500,
+  pollName: 200,
+  pollOption: 100,
+};
+
+export function isStaleMessage(msg, maxAgeMs = 120000, now = Date.now()) {
+  const raw = msg?.messageTimestamp;
+  const timestamp = typeof raw === 'object' && typeof raw?.toNumber === 'function' ? raw.toNumber() : Number(raw || 0);
+  if (!timestamp) return false;
+  return now - timestamp * 1000 > maxAgeMs;
+}
+
+export function normalizeHost(value = '') {
+  return String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/^www\./, '')
+    .replace(/^\.+/, '')
+    .split(/[/?#:@]/)[0];
+}
+
+export function extractHosts(text = '') {
+  const matches = String(text).matchAll(/(?:https?:\/\/|www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::\d+)?/gi);
+  return [...new Set([...matches].map((match) => normalizeHost(match[1])).filter(Boolean))];
+}
+
+export function linkIsAllowed(text = '', domains = []) {
+  const hosts = extractHosts(text);
+  if (!hosts.length) return false;
+  const allowed = domains.map(normalizeHost).filter(Boolean);
+  return hosts.every((host) => allowed.some((domain) => host === domain || host.endsWith(`.${domain}`)));
+}
+
 export function formatNumber(value) {
   return new Intl.NumberFormat('pt-BR').format(value);
 }
@@ -62,7 +167,7 @@ export function weekInfo(date = new Date()) {
   const day = current.getUTCDay() || 7;
   current.setUTCDate(current.getUTCDate() + 4 - day);
   const yearStart = new Date(Date.UTC(current.getUTCFullYear(), 0, 1));
-  const week = Math.ceil((((current - yearStart) / 86400000) + 1) / 7);
+  const week = Math.ceil(((current - yearStart) / 86400000 + 1) / 7);
   const next = new Date(date.getTime());
   const daysUntilNext = (8 - day) % 7 || 7;
   next.setUTCDate(next.getUTCDate() + daysUntilNext);
@@ -71,7 +176,7 @@ export function weekInfo(date = new Date()) {
     year: current.getUTCFullYear(),
     week,
     key: `${current.getUTCFullYear()}-W${String(week).padStart(2, '0')}`,
-    next
+    next,
   };
 }
 
@@ -186,8 +291,10 @@ function toRpn(tokens) {
     while (stack.length) {
       const top = stack[stack.length - 1];
       if (!(top in precedence)) break;
-      if (precedence[top] > precedence[token] ||
-        (precedence[top] === precedence[token] && !rightAssociative.has(token))) {
+      if (
+        precedence[top] > precedence[token] ||
+        (precedence[top] === precedence[token] && !rightAssociative.has(token))
+      ) {
         output.push(stack.pop());
       } else {
         break;

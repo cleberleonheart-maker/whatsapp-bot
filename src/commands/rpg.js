@@ -3,14 +3,14 @@ import { randomInt, randomItem, normalize, formatMs } from '../utils.js';
 const CLASSES = {
   guerreiro: { name: 'Guerreiro', icon: '⚔️', hp: 42, atk: 8, def: 5 },
   mago: { name: 'Mago', icon: '🔮', hp: 28, atk: 13, def: 2 },
-  arqueiro: { name: 'Arqueiro', icon: '🏹', hp: 33, atk: 10, def: 3 }
+  arqueiro: { name: 'Arqueiro', icon: '🏹', hp: 33, atk: 10, def: 3 },
 };
 
 const MONSTERS = [
   { name: 'Slime', emoji: '🟢', hp: 18, atk: 5, def: 1, reward: 15, xp: 12 },
   { name: 'Lobo', emoji: '🐺', hp: 26, atk: 8, def: 2, reward: 25, xp: 18 },
   { name: 'Esqueleto', emoji: '💀', hp: 32, atk: 9, def: 3, reward: 35, xp: 24 },
-  { name: 'Goblin', emoji: '👺', hp: 28, atk: 10, def: 2, reward: 30, xp: 20 }
+  { name: 'Goblin', emoji: '👺', hp: 28, atk: 10, def: 2, reward: 30, xp: 20 },
 ];
 
 const BOSS = { name: 'Dragão Ancião', emoji: '🐉', hp: 85, atk: 14, def: 5, reward: 200, xp: 100, boss: true };
@@ -21,7 +21,7 @@ const MISSIONS = [
   { id: 'vitorias', name: 'Vencer 1 batalha', icon: '⚔️', goal: 1, reward: 60, field: 'wins' },
   { id: 'trabalhos', name: 'Trabalhar 1 vez', icon: '💼', goal: 1, reward: 50, field: 'jobs' },
   { id: 'investimentos', name: 'Fazer 1 investimento', icon: '📊', goal: 1, reward: 40, field: 'investments' },
-  { id: 'impostos', name: 'Pagar imposto', icon: '🧾', goal: 1, reward: 35, field: 'taxesPaid' }
+  { id: 'impostos', name: 'Pagar imposto', icon: '🧾', goal: 1, reward: 35, field: 'taxesPaid' },
 ];
 
 function keyFor(ctx) {
@@ -41,18 +41,22 @@ function ctxLevel(xp) {
 function characterSheet(ctx, character) {
   const info = CLASSES[character.class];
   const user = ctx.store.user(ctx.sender);
-  return `${info.icon} *${info.name}* — nível ${character.level}\n` +
+  return (
+    `${info.icon} *${info.name}* — nível ${character.level}\n` +
     `❤️ HP: ${character.hp}/${character.maxHp}\n` +
     `⚔️ Ataque: ${character.atk} | 🛡️ Defesa: ${character.def}\n` +
     `🏆 Vitórias: ${character.wins} | 💀 Derrotas: ${character.losses}\n` +
-    `💰 Moedas: ${user.coins} | 🎖️ XP de herói: ${character.xp}`;
+    `💰 Moedas: ${user.coins} | 🎖️ XP de herói: ${character.xp}`
+  );
 }
 
 function battleStatus(session) {
   const enemy = session.enemy;
-  return `${enemy.emoji} *${enemy.name}* ❤️ ${enemy.hp}/${enemy.maxHp}\n` +
+  return (
+    `${enemy.emoji} *${enemy.name}* ❤️ ${enemy.hp}/${enemy.maxHp}\n` +
     `🛡️ Defesa: ${enemy.def} | ⚔️ Ataque: ${enemy.atk}\n\n` +
-    `Use: \`${session.prefix}atacar\`, \`${session.prefix}defender\`, \`${session.prefix}curar\`, \`${session.prefix}fugir\``;
+    `Use: \`${session.prefix}atacar\`, \`${session.prefix}defender\`, \`${session.prefix}curar\`, \`${session.prefix}fugir\``
+  );
 }
 
 async function action(ctx, kind) {
@@ -97,8 +101,8 @@ async function action(ctx, kind) {
       hero.level = Math.max(hero.level, ctxLevel(hero.xp));
       return ctx.reply(
         `💥 Você derrotou *${enemy.name}* com ${damage} de dano!\n` +
-        `+${enemy.reward} moedas e +${enemy.xp} XP de herói.\n` +
-        `Nível do herói: ${hero.level}`,
+          `+${enemy.reward} moedas e +${enemy.xp} XP de herói.\n` +
+          `Nível do herói: ${hero.level}`,
         { react: '🏆' }
       );
     }
@@ -116,12 +120,11 @@ async function action(ctx, kind) {
     return ctx.reply(`💀 Você foi derrotado por *${enemy.name}*. Volte com mais poções!`, { react: '💀' });
   }
 
-  const attackLine = kind === 'atacar'
-    ? `⚔️ Você causou ${dealt} de dano. `
-    : kind === 'defender' ? '🛡️ Você se defendeu. ' : '';
+  const attackLine =
+    kind === 'atacar' ? `⚔️ Você causou ${dealt} de dano. ` : kind === 'defender' ? '🛡️ Você se defendeu. ' : '';
   return ctx.reply(
     `${attackLine}${enemy.emoji} *${enemy.name}* causou ${incoming} de dano.\n` +
-    `❤️ HP: ${hero.hp}/${hero.maxHp}\n\n${battleStatus(session)}`
+      `❤️ HP: ${hero.hp}/${hero.maxHp}\n\n${battleStatus(session)}`
   );
 }
 
@@ -141,11 +144,18 @@ export const rpgCommands = [
         return ctx.reply(`Escolha uma classe: ${Object.keys(CLASSES).join(', ')}.\nEx: \`${ctx.prefix}rpg mago\``);
       }
       user.rpg = {
-        class: key, level: 1, xp: 0, hp: chosen.hp, maxHp: chosen.hp,
-        atk: chosen.atk, def: chosen.def, wins: 0, losses: 0
+        class: key,
+        level: 1,
+        xp: 0,
+        hp: chosen.hp,
+        maxHp: chosen.hp,
+        atk: chosen.atk,
+        def: chosen.def,
+        wins: 0,
+        losses: 0,
       };
       return ctx.reply(`✨ Personagem criado!\n\n${characterSheet(ctx, user.rpg)}`, { react: '✨' });
-    }
+    },
   },
   {
     name: 'batalha',
@@ -161,7 +171,7 @@ export const rpgCommands = [
       const enemy = { ...randomItem(MONSTERS) };
       ctx.store.session(key, { type: 'rpg', enemy, guard: false, prefix: ctx.prefix });
       return ctx.reply(`⚔️ *Batalha iniciada!*\n\n${battleStatus(ctx.store.getSession(key))}`);
-    }
+    },
   },
   {
     name: 'chefe',
@@ -180,7 +190,7 @@ export const rpgCommands = [
       user.lastBoss = Date.now();
       ctx.store.session(key, { type: 'rpg', enemy: { ...BOSS }, guard: false, prefix: ctx.prefix });
       return ctx.reply(`🐉 *CHEFE DESAFIADO!*\n\n${battleStatus(ctx.store.getSession(key))}`, { react: '🐉' });
-    }
+    },
   },
   {
     name: 'atacar',
@@ -188,7 +198,7 @@ export const rpgCommands = [
     category: 'RPG',
     description: 'Atacar na batalha',
     usage: '!atacar',
-    run: (ctx) => action(ctx, 'atacar')
+    run: (ctx) => action(ctx, 'atacar'),
   },
   {
     name: 'defender',
@@ -196,7 +206,7 @@ export const rpgCommands = [
     category: 'RPG',
     description: 'Defender-se na batalha',
     usage: '!defender',
-    run: (ctx) => action(ctx, 'defender')
+    run: (ctx) => action(ctx, 'defender'),
   },
   {
     name: 'curar',
@@ -204,7 +214,7 @@ export const rpgCommands = [
     category: 'RPG',
     description: 'Usar uma poção na batalha',
     usage: '!curar',
-    run: (ctx) => action(ctx, 'curar')
+    run: (ctx) => action(ctx, 'curar'),
   },
   {
     name: 'fugir',
@@ -212,7 +222,7 @@ export const rpgCommands = [
     category: 'RPG',
     description: 'Tentar fugir da batalha',
     usage: '!fugir',
-    run: (ctx) => action(ctx, 'fugir')
+    run: (ctx) => action(ctx, 'fugir'),
   },
   {
     name: 'descansar',
@@ -229,7 +239,7 @@ export const rpgCommands = [
       user.lastRest = Date.now();
       hero.hp = hero.maxHp;
       return ctx.reply(`😴 Você descansou e recuperou todo o HP (${hero.hp}/${hero.maxHp}).`);
-    }
+    },
   },
   {
     name: 'inventario',
@@ -242,7 +252,7 @@ export const rpgCommands = [
       const entries = Object.entries(user.inventory).filter(([, count]) => count > 0);
       if (!entries.length) return ctx.reply('Seu inventário está vazio. Use `!loja` para comprar itens.');
       return ctx.reply(`🎒 *Inventário*\n\n${entries.map(([item, count]) => `${item}: *${count}*`).join('\n')}`);
-    }
+    },
   },
   {
     name: 'usar',
@@ -269,7 +279,7 @@ export const rpgCommands = [
       }
       if (item === 'escudo') return ctx.reply('🛡️ O escudo é usado automaticamente ao defender na batalha.');
       return ctx.reply('Esse item não pode ser usado diretamente.');
-    }
+    },
   },
   {
     name: 'missoes',
@@ -285,7 +295,7 @@ export const rpgCommands = [
         user.missions = {
           date: today,
           start: Object.fromEntries(fields.map((field) => [field, user[field] || 0])),
-          claimed: []
+          claimed: [],
         };
       }
       const progressOf = (mission) =>
@@ -294,8 +304,10 @@ export const rpgCommands = [
         const progress = progressOf(mission);
         const done = progress >= mission.goal;
         const claimed = user.missions.claimed.includes(mission.id);
-        return `${mission.icon} ${mission.name} — ${progress}/${mission.goal} ` +
-          (claimed ? '✅ resgatada' : done ? `🎁 \`${ctx.prefix}missoes resgatar ${mission.id}\`` : '⏳');
+        return (
+          `${mission.icon} ${mission.name} — ${progress}/${mission.goal} ` +
+          (claimed ? '✅ resgatada' : done ? `🎁 \`${ctx.prefix}missoes resgatar ${mission.id}\`` : '⏳')
+        );
       });
       if (normalize(ctx.args[0]) === 'resgatar') {
         const wanted = normalize(ctx.args[1]);
@@ -311,13 +323,17 @@ export const rpgCommands = [
           total += mission.reward;
           claimed += 1;
         }
-        return ctx.reply(total
-          ? `🎁 Você resgatou ${claimed} ${claimed === 1 ? 'missão' : 'missões'} e ganhou *${total} moedas*!`
-          : 'Nenhuma missão pronta para resgate.');
+        return ctx.reply(
+          total
+            ? `🎁 Você resgatou ${claimed} ${claimed === 1 ? 'missão' : 'missões'} e ganhou *${total} moedas*!`
+            : 'Nenhuma missão pronta para resgate.'
+        );
       }
-      return ctx.reply(`📜 *Missões diárias*\n\n${lines.join('\n')}\n\nResgate todas com \`${ctx.prefix}missoes resgatar\` ou uma específica pelo id.`);
-    }
-  }
+      return ctx.reply(
+        `📜 *Missões diárias*\n\n${lines.join('\n')}\n\nResgate todas com \`${ctx.prefix}missoes resgatar\` ou uma específica pelo id.`
+      );
+    },
+  },
 ];
 
 export function handleMessage(ctx) {

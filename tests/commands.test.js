@@ -9,7 +9,7 @@ function makeCtx(text = '', overrides = {}) {
     sendMessage: async (jid, payload, options = {}) => {
       sent.push({ jid, payload, options });
       return { key: { id: 'mock' } };
-    }
+    },
   };
   const group = { antilink: false, filter: false, welcome: true, welcomeText: 'Olá @user' };
   const store = {
@@ -22,13 +22,25 @@ function makeCtx(text = '', overrides = {}) {
     deleteSession: () => {},
     addXp: () => ({ level: 2, leveledUp: true }),
     stats: { messages: 0, commands: 0, startedAt: Date.now() },
-    constructor: { xpForLevel: (level) => (level - 1) ** 2 * 100 }
+    constructor: {
+      xpForLevel: (level) => (level - 1) ** 2 * 100,
+      levelForXp: (xp) => Math.max(1, Math.floor(Math.sqrt(Math.max(0, xp) / 100)) + 1),
+    },
   };
   const ctx = {
-    sock, store, registry: commands, config: { timezone: 'America/Sao_Paulo', botName: 'BrincaBot' },
-    jid: '120363000000000001@g.us', sender: '5511999999999@s.whatsapp.net',
-    isGroup: true, isAdmin: true, isOwner: false,
-    prefix: '!', body: text, args: [], text: '',
+    sock,
+    store,
+    registry: commands,
+    config: { timezone: 'America/Sao_Paulo', botName: 'BrincaBot' },
+    jid: '120363000000000001@g.us',
+    sender: '5511999999999@s.whatsapp.net',
+    isGroup: true,
+    isAdmin: true,
+    isOwner: false,
+    prefix: '!',
+    body: text,
+    args: [],
+    text: '',
     msg: { key: { remoteJid: '120363000000000001@g.us', participant: '5511999999999@s.whatsapp.net' }, message: {} },
     sent,
     reply: async (payload, options = {}) => {
@@ -41,7 +53,7 @@ function makeCtx(text = '', overrides = {}) {
     },
     react: async (emoji) => {
       sent.push({ jid: ctx.jid, payload: { react: { text: emoji, key: ctx.msg.key } } });
-    }
+    },
   };
   return Object.assign(ctx, overrides);
 }
@@ -88,6 +100,46 @@ test('comando ajuda organiza menu por categoria', async () => {
   assert.match(ctx.sent[0].payload.text, /𝐃𝐈𝐕𝐄𝐑𝐒Ã𝐎/);
 });
 
+test('ajuda pagina categorias, busca comandos e não expõe o dono', async () => {
+  let ctx = makeCtx('!ajuda tudo 2');
+  ctx.text = 'tudo 2';
+  await findCommand('ajuda').run(ctx);
+  assert.match(ctx.sent[0].payload.text, /\(𝟮\/𝟭𝟭\)/);
+  assert.match(ctx.sent[0].payload.text, /Categoria anterior/);
+  assert.doesNotMatch(ctx.sent[0].payload.text, /Dono:/);
+
+  ctx = makeCtx('!ajuda buscar figurinha');
+  ctx.text = 'buscar figurinha';
+  await findCommand('ajuda').run(ctx);
+  assert.match(ctx.sent[0].payload.text, /figurinha/);
+  assert.match(ctx.sent[0].payload.text, /figurinhaanimada/);
+});
+
+test('lembrete é persistido no store', async () => {
+  const ctx = makeCtx('!lembrete 10m tomar água');
+  ctx.args = ['10m', 'tomar', 'água'];
+  ctx.text = '10m tomar água';
+  const reminders = [];
+  ctx.store.addReminder = (reminder) => {
+    reminders.push(reminder);
+    return { ...reminder, id: 'lembrete-teste' };
+  };
+  await findCommand('lembrete').run(ctx);
+  assert.equal(reminders.length, 1);
+  assert.equal(reminders[0].text, 'tomar água');
+  assert.ok(reminders[0].dueAt > Date.now());
+  assert.match(ctx.sent[0].payload.text, /agendado/);
+});
+
+test('compra com XP recalcula o nível', async () => {
+  const ctx = makeCtx('!comprar pocao xp');
+  const user = { xp: 100, level: 2, coins: 0, titles: [], inventory: {} };
+  ctx.args = ['pocao', 'xp'];
+  ctx.store.user = () => user;
+  await findCommand('comprar').run(ctx);
+  assert.equal(user.level, 1);
+});
+
 test('comando status usa a versão automática', async () => {
   const ctx = makeCtx('!status');
   ctx.config.version = '1.0.42';
@@ -104,8 +156,8 @@ test('comando ajuda envia menu em texto com assinatura', async () => {
       timezone: 'America/Sao_Paulo',
       botName: 'Fênix',
       botLogo: path.resolve('assets/fenix-logo.png'),
-      botSignature: '— 🔥 *Fênix* — piadas, jogos e utilidades'
-    }
+      botSignature: '— 🔥 *Fênix* — piadas, jogos e utilidades',
+    },
   });
 
   await findCommand('ajuda').run(ctx);

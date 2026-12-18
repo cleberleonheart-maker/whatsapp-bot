@@ -39,7 +39,7 @@ export function acquireInstanceLock(lockPath = config.instanceLockFile) {
       if (error?.code !== 'EEXIST') throw error;
       const current = readLock(lockPath);
       if (current && isPidAlive(current.pid)) {
-        throw new Error(`Já existe outra instância rodando (PID ${current.pid}).`);
+        throw new Error(`Já existe outra instância rodando (PID ${current.pid}).`, { cause: error });
       }
       try {
         fs.unlinkSync(lockPath);

@@ -7,6 +7,7 @@ export const socialCommands = [
     name: 'rank',
     aliases: ['ranking', 'top', 'classificacao'],
     category: 'Social',
+    emoji: '🏆',
     description: 'Ranking de XP do bot',
     usage: '!rank',
     run(ctx) {
@@ -18,14 +19,15 @@ export const socialCommands = [
         return `${medals[index] || `${index + 1}º`} ${participantLabel(ctx, jid)}${title} — *${data.xp} XP* (nível ${data.level})`;
       });
       return ctx.reply(`🏆 *Ranking*\n\n${lines.join('\n')}`, {
-        mentions: top.map(([jid]) => jid)
+        mentions: top.map(([jid]) => jid),
       });
-    }
+    },
   },
   {
     name: 'nivel',
     aliases: ['level', 'xp', 'meunivel'],
     category: 'Social',
+    emoji: '📈',
     description: 'Ver seu nível e progresso',
     usage: '!nivel [@mencionado]',
     run(ctx) {
@@ -38,11 +40,11 @@ export const socialCommands = [
       const bar = '█'.repeat(filled) + '░'.repeat(10 - filled);
       return ctx.reply(
         `📊 *Nível de ${displayName(target, user, ctx)}*\n\n` +
-        `Nível: *${user.level}*\nXP: *${user.xp}*\n` +
-        `[${bar}] ${progress}%\n` +
-        `Mensagens: ${user.messages} | Vitórias: ${user.wins} | Moedas: ${user.coins}`,
+          `Nível: *${user.level}*\nXP: *${user.xp}*\n` +
+          `[${bar}] ${progress}%\n` +
+          `Mensagens: ${user.messages} | Vitórias: ${user.wins} | Moedas: ${user.coins}`,
         { mentions: [target] }
       );
-    }
-  }
+    },
+  },
 ];

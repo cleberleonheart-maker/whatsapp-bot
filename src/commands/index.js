@@ -30,14 +30,26 @@ export const commands = [
   ...playCommands,
   ...activityCommands,
   ...adminCommands,
-  ...moderationCommands
+  ...moderationCommands,
 ];
 
 const index = new Map();
+export const aliasCollisions = [];
 for (const command of commands) {
   for (const name of [command.name, ...(command.aliases || [])]) {
-    index.set(normalize(name), command);
+    const key = normalize(name);
+    const existing = index.get(key);
+    if (existing && existing !== command) {
+      aliasCollisions.push({ alias: key, commands: [existing.name, command.name] });
+    } else {
+      index.set(key, command);
+    }
   }
+}
+if (aliasCollisions.length) {
+  console.warn(
+    `[ALIASES] Conflitos: ${aliasCollisions.map((c) => `${c.alias} (${c.commands.join(' x ')})`).join(', ')}`
+  );
 }
 
 export function findCommand(name) {

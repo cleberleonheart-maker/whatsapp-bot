@@ -21,9 +21,11 @@ module.exports = {
       out_file: './data/runtime/pm2-out.log',
       error_file: './data/runtime/pm2-error.log',
       log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
+      max_log_size: '10M',
+      merge_logs: true,
       env: {
-        NODE_ENV: 'production'
-      }
-    }
-  ]
+        NODE_ENV: 'production',
+      },
+    },
+  ],
 };

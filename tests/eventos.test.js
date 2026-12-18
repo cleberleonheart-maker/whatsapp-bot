@@ -18,12 +18,21 @@ function tempStore() {
 function makeCtx(store, args = []) {
   const sent = [];
   return {
-    store, sent, registry: commands, args, text: args.join(' '), prefix: '!',
+    store,
+    sent,
+    registry: commands,
+    args,
+    text: args.join(' '),
+    prefix: '!',
     config: { timezone: 'America/Sao_Paulo', botName: 'BrincaBot' },
-    jid: '120363000000000001@g.us', sender: SENDER,
+    jid: '120363000000000001@g.us',
+    sender: SENDER,
     msg: { key: { remoteJid: '120363000000000001@g.us', participant: SENDER }, message: {} },
-    reply: async (text) => { sent.push({ text }); return { key: {} }; },
-    react: async () => {}
+    reply: async (text) => {
+      sent.push({ text });
+      return { key: {} };
+    },
+    react: async () => {},
   };
 }
 

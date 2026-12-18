@@ -15,7 +15,13 @@ function resolvePath(value) {
 }
 
 export function resolveYtDlp() {
-  const candidates = [config.ytdlpBin, process.env.YTDLP_BIN, 'yt-dlp', path.join(os.homedir(), '.local/bin/yt-dlp'), '/usr/local/bin/yt-dlp'];
+  const candidates = [
+    config.ytdlpBin,
+    process.env.YTDLP_BIN,
+    'yt-dlp',
+    path.join(os.homedir(), '.local/bin/yt-dlp'),
+    '/usr/local/bin/yt-dlp',
+  ];
   for (const candidate of candidates) {
     if (!candidate) continue;
     const resolved = resolvePath(candidate);
@@ -34,13 +40,11 @@ export function resolveTarget(query) {
 export async function resolveUrl(query) {
   const target = resolveTarget(query);
   if (!target) throw new Error('Consulta vazia');
-  const { stdout } = await exec(resolveYtDlp(), [
-    '--no-warnings',
-    '--no-playlist',
-    '--skip-download',
-    '--print', '%(webpage_url)s|%(duration)s',
-    target
-  ], { timeout: 60000, maxBuffer: 256 * 1024 });
+  const { stdout } = await exec(
+    resolveYtDlp(),
+    ['--no-warnings', '--no-playlist', '--skip-download', '--print', '%(webpage_url)s|%(duration)s', target],
+    { timeout: 60000, maxBuffer: 256 * 1024 }
+  );
   const [url, rawDuration] = stdout.trim().split('\n')[0].split('|');
   if (!/^https?:\/\//i.test(url || '')) throw new Error('Nenhum resultado encontrado');
   return { url, duration: Number(rawDuration) || null };
@@ -52,7 +56,8 @@ function tempDirectory() {
 
 function findDownloaded(directory, video) {
   const extensions = video ? ['.mp4', '.webm', '.mkv'] : ['.opus', '.m4a', '.mp3', '.webm'];
-  const files = fs.readdirSync(directory)
+  const files = fs
+    .readdirSync(directory)
     .map((name) => path.join(directory, name))
     .filter((file) => fs.statSync(file).isFile());
   for (const extension of extensions) {
@@ -64,36 +69,83 @@ function findDownloaded(directory, video) {
 
 async function normalizeVideo(file, directory) {
   const output = path.join(directory, 'whatsapp.mp4');
-  await exec('ffmpeg', [
-    '-hide_banner', '-loglevel', 'error', '-y', '-i', file,
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28',
-    '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k',
-    '-movflags', '+faststart', '-max_muxing_queue_size', '1024', output
-  ], { timeout: 600000, maxBuffer: 1024 * 1024 });
+  await exec(
+    'ffmpeg',
+    [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-y',
+      '-i',
+      file,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '28',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '96k',
+      '-movflags',
+      '+faststart',
+      '-max_muxing_queue_size',
+      '1024',
+      output,
+    ],
+    { timeout: 600000, maxBuffer: 1024 * 1024 }
+  );
   return output;
 }
 
 async function download(query, video) {
   const { url, duration } = await resolveUrl(query);
-  if (video && duration && duration > VIDEO_LIMIT) throw new Error(`Vídeo com ${Math.round(duration)}s excede o limite de ${VIDEO_LIMIT}s`);
+  if (video && duration && duration > VIDEO_LIMIT)
+    throw new Error(`Vídeo com ${Math.round(duration)}s excede o limite de ${VIDEO_LIMIT}s`);
   const directory = tempDirectory();
   const args = [
     '--no-warnings',
     '--no-progress',
     '--no-playlist',
-    '--socket-timeout', '20',
-    '--retries', '2',
-    '--max-filesize', video ? '30M' : '20M',
-    '--output', path.join(directory, '%(id)s.%(ext)s')
+    '--socket-timeout',
+    '20',
+    '--retries',
+    '2',
+    '--max-filesize',
+    video ? '30M' : '20M',
+    '--output',
+    path.join(directory, '%(id)s.%(ext)s'),
   ];
   if (video) {
-    args.push('-f', 'worstvideo+worstaudio/worst', '--merge-output-format', 'mp4', '--match-filter', `duration <= ${VIDEO_LIMIT}`);
+    args.push(
+      '-f',
+      'worstvideo+worstaudio/worst',
+      '--merge-output-format',
+      'mp4',
+      '--match-filter',
+      `duration <= ${VIDEO_LIMIT}`
+    );
   } else {
-    args.push('--download-sections', `*0-${AUDIO_LIMIT}`, '--force-keyframes-at-cuts', '-x', '--audio-format', 'opus', '--audio-quality', '96K');
+    args.push(
+      '--download-sections',
+      `*0-${AUDIO_LIMIT}`,
+      '--force-keyframes-at-cuts',
+      '-x',
+      '--audio-format',
+      'opus',
+      '--audio-quality',
+      '96K'
+    );
   }
   args.push(url);
   try {
-    await exec(resolveYtDlp(), args, { timeout: video ? Math.min(600000, VIDEO_LIMIT * 1000 + 120000) : 180000, maxBuffer: 1024 * 1024 });
+    await exec(resolveYtDlp(), args, {
+      timeout: video ? Math.min(600000, VIDEO_LIMIT * 1000 + 120000) : 180000,
+      maxBuffer: 1024 * 1024,
+    });
     let file = findDownloaded(directory, video);
     if (!file) throw new Error('Nenhum arquivo baixado');
     if (video) file = await normalizeVideo(file, directory);
@@ -106,17 +158,24 @@ async function download(query, video) {
 }
 
 function label(text) {
-  const clean = String(text || '').replace(/[`*_~]/g, '').trim();
+  const clean = String(text || '')
+    .replace(/[`*_~]/g, '')
+    .trim();
   return clean.length > 160 ? `${clean.slice(0, 159)}…` : clean;
 }
 
 function errorText(error) {
-  const lines = String(error?.stderr || '').trim().split('\n').filter(Boolean);
+  const lines = String(error?.stderr || '')
+    .trim()
+    .split('\n')
+    .filter(Boolean);
   return (lines.at(-1) || String(error?.message || 'Erro desconhecido').split('\n')[0]).slice(0, 180);
 }
 
 async function presence(ctx, state) {
-  try { await ctx.sock.sendPresenceUpdate?.(state, ctx.jid); } catch {}
+  try {
+    await ctx.sock.sendPresenceUpdate?.(state, ctx.jid);
+  } catch {}
 }
 
 export const playCommands = [
@@ -134,12 +193,16 @@ export const playCommands = [
         const result = await download(query, false);
         await presence(ctx, 'recording');
         try {
-          await ctx.sock.sendMessage(ctx.jid, {
-            audio: result.buffer,
-            ptt: true,
-            mimetype: 'audio/ogg; codecs=opus',
-            fileName: 'audio.opus'
-          }, { quoted: ctx.msg });
+          await ctx.sock.sendMessage(
+            ctx.jid,
+            {
+              audio: result.buffer,
+              ptt: true,
+              mimetype: 'audio/ogg; codecs=opus',
+              fileName: 'audio.opus',
+            },
+            { quoted: ctx.msg }
+          );
         } finally {
           await presence(ctx, 'paused');
         }
@@ -149,7 +212,7 @@ export const playCommands = [
         await presence(ctx, 'paused');
         return ctx.reply(`Não consegui baixar o áudio. ${errorText(error)}`);
       }
-    }
+    },
   },
   {
     name: 'playvid',
@@ -163,16 +226,22 @@ export const playCommands = [
       await ctx.react?.('🔎');
       try {
         const result = await download(query, true);
-        await ctx.sock.sendMessage(ctx.jid, {
-          video: result.buffer,
-          caption: `🎬 ${label(query)}`,
-          mimetype: 'video/mp4',
-          fileName: result.name
-        }, { quoted: ctx.msg });
+        await ctx.sock.sendMessage(
+          ctx.jid,
+          {
+            video: result.buffer,
+            caption: `🎬 ${label(query)}`,
+            mimetype: 'video/mp4',
+            fileName: result.name,
+          },
+          { quoted: ctx.msg }
+        );
         return ctx.react?.('✅');
       } catch (error) {
-        return ctx.reply(`Não consegui baixar o vídeo. Use um vídeo de até ${VIDEO_LIMIT}s ou tente outra busca. ${errorText(error)}`);
+        return ctx.reply(
+          `Não consegui baixar o vídeo. Use um vídeo de até ${VIDEO_LIMIT}s ou tente outra busca. ${errorText(error)}`
+        );
       }
-    }
-  }
+    },
+  },
 ];

@@ -8,6 +8,18 @@ function groupKey(ctx, type) {
   return `${ctx.jid}:${type}`;
 }
 
+export const NIM_STARTING_STONES = 12;
+
+export function nimBotMove(stones) {
+  if (stones < 1) return 0;
+  const remainder = stones % 4;
+  return remainder === 0 ? randomInt(1, Math.min(3, stones)) : remainder;
+}
+
+export function nimStatus(stones) {
+  return `*Nim*\n\nPedras: ${'🪨'.repeat(stones)} (${stones})\nRetire 1 a 3 pedras.`;
+}
+
 const CARD_RANKS = Array.from({ length: 10 }, (_, index) => index + 1);
 
 function dealDeck() {
@@ -19,14 +31,43 @@ function showHand(hand) {
 }
 
 const PIECES = {
-  wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙',
-  bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟'
+  wK: '♔',
+  wQ: '♕',
+  wR: '♖',
+  wB: '♗',
+  wN: '♘',
+  wP: '♙',
+  bK: '♚',
+  bQ: '♛',
+  bR: '♜',
+  bB: '♝',
+  bN: '♞',
+  bP: '♟',
 };
 
 const SLIDES = {
-  b: [[1, 1], [1, -1], [-1, 1], [-1, -1]],
-  r: [[1, 0], [-1, 0], [0, 1], [0, -1]],
-  q: [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]
+  b: [
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ],
+  r: [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ],
+  q: [
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ],
 };
 
 function squareToPos(square) {
@@ -51,7 +92,13 @@ function initialBoard() {
 
 function renderBoard(board) {
   const header = '  a b c d e f g h\n';
-  return header + board.map((row, index) => `${8 - index} ${row.map((piece) => piece ? PIECES[piece] : '·').join(' ')} ${8 - index}`).join('\n') + `\n${header}`;
+  return (
+    header +
+    board
+      .map((row, index) => `${8 - index} ${row.map((piece) => (piece ? PIECES[piece] : '·')).join(' ')} ${8 - index}`)
+      .join('\n') +
+    `\n${header}`
+  );
 }
 
 function chessMoves(board, color) {
@@ -82,7 +129,16 @@ function chessMoves(board, color) {
           }
         }
       } else if (type === 'N') {
-        for (const [dc, dr] of [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]) {
+        for (const [dc, dr] of [
+          [1, 2],
+          [2, 1],
+          [-1, 2],
+          [-2, 1],
+          [1, -2],
+          [2, -1],
+          [-1, -2],
+          [-2, -1],
+        ]) {
           if (inside(col + dc, row + dr) && !own(board[row + dr][col + dc])) {
             moves.push([from, posToSquare(col + dc, row + dr)]);
           }
@@ -165,9 +221,14 @@ function hasBingoLine(card, marked) {
 }
 
 const VELHA_LINES = [
-  [0, 1, 2], [3, 4, 5], [6, 7, 8],
-  [0, 3, 6], [1, 4, 7], [2, 5, 8],
-  [0, 4, 8], [2, 4, 6]
+  [0, 1, 2],
+  [3, 4, 5],
+  [6, 7, 8],
+  [0, 3, 6],
+  [1, 4, 7],
+  [2, 5, 8],
+  [0, 4, 8],
+  [2, 4, 6],
 ];
 
 function velhaWinner(board) {
@@ -178,12 +239,12 @@ function velhaWinner(board) {
 }
 
 function renderVelha(board) {
-  const cells = board.map((value, index) => value ? ` ${value} ` : ` ${index + 1} `);
+  const cells = board.map((value, index) => (value ? ` ${value} ` : ` ${index + 1} `));
   return [0, 3, 6].map((row) => cells.slice(row, row + 3).join('│')).join('\n───┼───┼───\n');
 }
 
 function velhaBotMove(board) {
-  const empty = board.map((value, index) => value ? null : index).filter((index) => index !== null);
+  const empty = board.map((value, index) => (value ? null : index)).filter((index) => index !== null);
   if (!empty.length) return null;
   for (const piece of ['O', 'X']) {
     for (const index of empty) {
@@ -218,14 +279,22 @@ function playVelhaTurn(ctx, session, key, position) {
     return ctx.reply(`${text}\n\n${renderVelha(session.board)}`, { react: result === 'O' ? '🤖' : '🎉' });
   }
   ctx.store.touchSession(key, session);
-  return ctx.reply(`❌ *Jogo da velha*\n\n${renderVelha(session.board)}\n\nEscolha uma casa (1 a 9) ou \`${session.prefix}velha sair\`.`);
+  return ctx.reply(
+    `❌ *Jogo da velha*\n\n${renderVelha(session.board)}\n\nEscolha uma casa (1 a 9) ou \`${session.prefix}velha sair\`.`
+  );
 }
 
 function renderBingo(card, marked) {
-  return card.map((row) => row.map((value) => {
-    if (value === null) return '⭐';
-    return marked.has(value) ? `\`${value}\`` : String(value).padStart(2, '0');
-  }).join(' | ')).join('\n');
+  return card
+    .map((row) =>
+      row
+        .map((value) => {
+          if (value === null) return '⭐';
+          return marked.has(value) ? `\`${value}\`` : String(value).padStart(2, '0');
+        })
+        .join(' | ')
+    )
+    .join('\n');
 }
 
 export const novosJogosCommands = [
@@ -246,15 +315,21 @@ export const novosJogosCommands = [
       if (!session) {
         const deck = dealDeck();
         session = ctx.store.session(key, {
-          type: 'truco', hand: deck.slice(0, 3), botHand: deck.slice(3, 6),
-          plays: [], botPlays: [], prefix: ctx.prefix
+          type: 'truco',
+          hand: deck.slice(0, 3),
+          botHand: deck.slice(3, 6),
+          plays: [],
+          botPlays: [],
+          prefix: ctx.prefix,
         });
-        return ctx.reply(`🃏 *Truco* — suas cartas:\n\n${showHand(session.hand)}\n\nEscolha uma carta: \`${ctx.prefix}truco 1\``);
+        return ctx.reply(
+          `🃏 *Truco* — suas cartas:\n\n${showHand(session.hand)}\n\nEscolha uma carta: \`${ctx.prefix}truco 1\``
+        );
       }
       const index = Number.parseInt(arg, 10) - 1;
       if (!Number.isInteger(index) || !session.hand[index]) return ctx.reply('Escolha 1, 2 ou 3.');
       return playTrucoRound(ctx, session, key, index);
-    }
+    },
   },
   {
     name: 'jogodavelha',
@@ -272,16 +347,20 @@ export const novosJogosCommands = [
       }
       if (!session) {
         session = ctx.store.session(key, {
-          type: 'velha', board: Array(9).fill(null), prefix: ctx.prefix
+          type: 'velha',
+          board: Array(9).fill(null),
+          prefix: ctx.prefix,
         });
-        return ctx.reply(`❌ *Jogo da velha*\n\n${renderVelha(session.board)}\n\nEscolha uma casa (1 a 9) ou responda com o número.`);
+        return ctx.reply(
+          `❌ *Jogo da velha*\n\n${renderVelha(session.board)}\n\nEscolha uma casa (1 a 9) ou responda com o número.`
+        );
       }
       const position = Number.parseInt(arg, 10) - 1;
       if (!Number.isInteger(position) || position < 0 || position > 8) {
         return ctx.reply('Escolha uma casa de 1 a 9.');
       }
       return playVelhaTurn(ctx, session, key, position);
-    }
+    },
   },
   {
     name: 'xadrez',
@@ -300,12 +379,15 @@ export const novosJogosCommands = [
       }
       if (!session) {
         session = ctx.store.session(key, {
-          type: 'xadrez', board: initialBoard(), prefix: ctx.prefix, moves: 0
+          type: 'xadrez',
+          board: initialBoard(),
+          prefix: ctx.prefix,
+          moves: 0,
         });
         return ctx.reply(`♟️ *Xadrez simplificado*\n\n${chessLine(session)}`);
       }
       return playChessMove(ctx, session, key, move);
-    }
+    },
   },
   {
     name: 'bingo',
@@ -326,12 +408,23 @@ export const novosJogosCommands = [
       }
       if (!session) {
         session = ctx.store.session(key, {
-          type: 'bingo', card: bingoCard(), marked: [], drawn: []
+          type: 'bingo',
+          card: bingoCard(),
+          marked: [],
+          drawn: [],
         });
-        return ctx.reply(`🎯 *Bingo iniciado!*\n\n${renderBingo(session.card, new Set())}\n\nUse \`${ctx.prefix}bingo\` para sortear o próximo número.`);
+        return ctx.reply(
+          `🎯 *Bingo iniciado!*\n\n${renderBingo(session.card, new Set())}\n\nUse \`${ctx.prefix}bingo\` para sortear o próximo número.`
+        );
+      }
+      if (session.drawn.length >= 75) {
+        ctx.store.deleteSession(key);
+        return ctx.reply('🎯 Todos os números já foram sorteados. Bingo encerrado sem vencedor.');
       }
       let number;
-      do { number = randomInt(1, 75); } while (session.drawn.includes(number));
+      do {
+        number = randomInt(1, 75);
+      } while (session.drawn.includes(number));
       session.drawn.push(number);
       if (session.card.flat().includes(number)) session.marked.push(number);
       ctx.store.touchSession(key, session);
@@ -339,13 +432,16 @@ export const novosJogosCommands = [
       if (hasBingoLine(session.card, new Set(session.marked))) {
         ctx.store.deleteSession(key);
         ctx.store.addCoins(ctx.sender, 75);
-        return ctx.reply(`🎉 *BINGO!* Número ${number}.\n${renderBingo(session.card, new Set(session.marked))}\n\n+75 moedas!`, { react: '🎉' });
+        return ctx.reply(
+          `🎉 *BINGO!* Número ${number}.\n${renderBingo(session.card, new Set(session.marked))}\n\n+75 moedas!`,
+          { react: '🎉' }
+        );
       }
       return ctx.reply(
         `🎲 Número sorteado: *${number}* ${found ? '✅ está no seu cartão!' : '❌ não está no seu cartão.'}\n` +
-        `Sorteados: ${session.drawn.length}\n\n${renderBingo(session.card, new Set(session.marked))}`
+          `Sorteados: ${session.drawn.length}\n\n${renderBingo(session.card, new Set(session.marked))}`
       );
-    }
+    },
   },
   {
     name: 'uno',
@@ -365,15 +461,19 @@ export const novosJogosCommands = [
       if (!session) {
         const deck = buildUnoDeck();
         session = ctx.store.session(key, {
-          type: 'uno', hand: deck.slice(0, 5), botHand: deck.slice(5, 10),
-          current: deck[10], deck: deck.slice(11), prefix: ctx.prefix
+          type: 'uno',
+          hand: deck.slice(0, 5),
+          botHand: deck.slice(5, 10),
+          current: deck[10],
+          deck: deck.slice(11),
+          prefix: ctx.prefix,
         });
         return ctx.reply(`🃏 *UNO simplificado*\n\n${unoStatus(session, ctx.prefix)}`);
       }
       const index = Number.parseInt(arg, 10) - 1;
       if (!Number.isInteger(index) || !session.hand[index]) return ctx.reply('Escolha um índice válido da sua mão.');
       return playUnoTurn(ctx, session, key, index);
-    }
+    },
   },
   {
     name: 'tesouro',
@@ -387,8 +487,10 @@ export const novosJogosCommands = [
       let session = ctx.store.getSession(key);
       if (!session) {
         const secret = randomInt(1, 100);
-        session = ctx.store.session(key, { type: 'tesouro', secret, guesses: [], owner: ctx.sender });
-        return ctx.reply(`🗺️ *Caça ao tesouro iniciada!* O tesouro está escondido entre 1 e 100. Use \`${ctx.prefix}tesouro <número>\` para procurar.`);
+        ctx.store.session(key, { type: 'tesouro', secret, guesses: [], owner: ctx.sender });
+        return ctx.reply(
+          `🗺️ *Caça ao tesouro iniciada!* O tesouro está escondido entre 1 e 100. Use \`${ctx.prefix}tesouro <número>\` para procurar.`
+        );
       }
       const guess = Number.parseInt(ctx.args[0], 10);
       if (!Number.isFinite(guess) || guess < 1 || guess > 100) {
@@ -400,13 +502,15 @@ export const novosJogosCommands = [
         ctx.store.deleteSession(key);
         ctx.store.addCoins(ctx.sender, 60);
         return ctx.reply(`💎 @${ctx.sender.split('@')[0]} encontrou o tesouro em ${guess} e ganhou 60 moedas!`, {
-          mentions: [ctx.sender], react: '💎'
+          mentions: [ctx.sender],
+          react: '💎',
         });
       }
       const distance = Math.abs(guess - session.secret);
-      const hint = distance <= 3 ? '🔥 Muito quente!' : distance <= 10 ? '♨️ Quente' : distance <= 25 ? '🌤️ Morno' : '🧊 Frio';
+      const hint =
+        distance <= 3 ? '🔥 Muito quente!' : distance <= 10 ? '♨️ Quente' : distance <= 25 ? '🌤️ Morno' : '🧊 Frio';
       return ctx.reply(`${hint} Tentativa de @${ctx.sender.split('@')[0]}: ${guess}`, { mentions: [ctx.sender] });
-    }
+    },
   },
   {
     name: 'quememais',
@@ -430,10 +534,15 @@ export const novosJogosCommands = [
       }
 
       if (!session) {
-        if (mentioned.length < 2) return ctx.reply(`Use: \`${ctx.prefix}quememais Quem é mais engraçado? @user1 @user2\``);
+        if (mentioned.length < 2)
+          return ctx.reply(`Use: \`${ctx.prefix}quememais Quem é mais engraçado? @user1 @user2\``);
         const question = ctx.text.split('@').shift().trim() || 'Quem é mais?';
         session = ctx.store.session(key, {
-          type: 'quememais', question, candidates: mentioned.slice(0, 2), votes: {}, prefix: ctx.prefix
+          type: 'quememais',
+          question,
+          candidates: mentioned.slice(0, 2),
+          votes: {},
+          prefix: ctx.prefix,
         });
         return ctx.reply(
           `🗳️ *Quem é mais...?*\n\n*${question}*\n\n1️⃣ @${session.candidates[0].split('@')[0]}\n2️⃣ @${session.candidates[1].split('@')[0]}\n\nVote com \`${ctx.prefix}quememais 1\` ou \`2\`.`,
@@ -446,21 +555,46 @@ export const novosJogosCommands = [
       session.votes[ctx.sender] = Number(first);
       ctx.store.touchSession(key, session);
       return ctx.reply('🗳️ Voto registrado! Use `!quememais resultado` para encerrar.');
-    }
-  }
+    },
+  },
+  {
+    name: 'nim',
+    aliases: ['jogonim'],
+    category: 'Jogos',
+    description: 'Nim: retire 1 a 3 pedras; quem tirar a última vence',
+    usage: '!nim [1-3]',
+    run(ctx) {
+      if (!ctx.isGroup) return ctx.reply('Esse jogo funciona apenas em grupos.');
+      const key = keyFor(ctx, 'nim');
+      const session = ctx.store.getSession(key);
+      const first = normalize(ctx.args[0]);
+      if (session && ['sair', 'stop'].includes(first)) {
+        ctx.store.deleteSession(key);
+        return ctx.reply('Nim encerrado.');
+      }
+      if (!session) {
+        ctx.store.session(key, { type: 'nim', stones: NIM_STARTING_STONES, prefix: ctx.prefix });
+        return ctx.reply(`🎯 *Nim iniciado*\n\n${nimStatus(NIM_STARTING_STONES)}`);
+      }
+      const amount = Number.parseInt(first, 10);
+      return playNimTurn(ctx, session, key, amount);
+    },
+  },
 ];
 
 function showVoteResults(ctx, session) {
   const counts = [0, 0];
-  Object.values(session.votes).forEach((vote) => { counts[vote - 1] += 1; });
+  Object.values(session.votes).forEach((vote) => {
+    counts[vote - 1] += 1;
+  });
   ctx.store.deleteSession(groupKey(ctx, 'quememais'));
   const [first, second] = session.candidates;
   const winner = counts[0] === counts[1] ? '🤝 Empate!' : counts[0] > counts[1] ? first : second;
   return ctx.reply(
     `🏁 *Resultado: ${session.question}*\n\n` +
-    `1️⃣ @${first.split('@')[0]}: ${counts[0]} voto(s)\n` +
-    `2️⃣ @${second.split('@')[0]}: ${counts[1]} voto(s)\n\n` +
-    `Veredito: @${winner === '🤝 Empate!' ? 'ninguém' : winner.split('@')[0]} ${winner === '🤝 Empate!' ? '— empate!' : '🏆'}`,
+      `1️⃣ @${first.split('@')[0]}: ${counts[0]} voto(s)\n` +
+      `2️⃣ @${second.split('@')[0]}: ${counts[1]} voto(s)\n\n` +
+      `Veredito: @${winner === '🤝 Empate!' ? 'ninguém' : winner.split('@')[0]} ${winner === '🤝 Empate!' ? '— empate!' : '🏆'}`,
     { mentions: session.candidates }
   );
 }
@@ -480,7 +614,10 @@ function playTrucoRound(ctx, session, key, index) {
     ctx.store.deleteSession(key);
     const won = playerPoints > botPoints;
     if (won) ctx.store.addCoins(ctx.sender, 30);
-    return ctx.reply(`${line}\n\nPlacar: ${playerPoints} × ${botPoints}\n${won ? '🏆 Você ganhou! +30 moedas' : '🤖 Eu ganhei!'}`, { react: won ? '🏆' : '🤖' });
+    return ctx.reply(
+      `${line}\n\nPlacar: ${playerPoints} × ${botPoints}\n${won ? '🏆 Você ganhou! +30 moedas' : '🤖 Eu ganhei!'}`,
+      { react: won ? '🏆' : '🤖' }
+    );
   }
   ctx.store.touchSession(key, session);
   return ctx.reply(`${line}\n\nPlacar: ${playerPoints} × ${botPoints}\nSuas cartas: ${showHand(session.hand)}`);
@@ -507,8 +644,10 @@ function playChessMove(ctx, session, key, move) {
 }
 
 function unoStatus(session, prefix) {
-  return `Carta atual: *${session.current}*\n\nSua mão:\n${session.hand.map((card, index) => `${index + 1}️⃣ ${card}`).join('  ')}\n\n` +
-    `Use \`${prefix}uno <número>\` para jogar uma carta compatível (mesma cor ou número).`;
+  return (
+    `Carta atual: *${session.current}*\n\nSua mão:\n${session.hand.map((card, index) => `${index + 1}️⃣ ${card}`).join('  ')}\n\n` +
+    `Use \`${prefix}uno <número>\` para jogar uma carta compatível (mesma cor ou número).`
+  );
 }
 
 function playUnoTurn(ctx, session, key, index) {
@@ -541,6 +680,26 @@ function playUnoTurn(ctx, session, key, index) {
   return ctx.reply(`Carta atual: *${session.current}*\n\n${unoStatus(session, ctx.prefix)}`);
 }
 
+export function playNimTurn(ctx, session, key, amount) {
+  if (!Number.isInteger(amount) || amount < 1 || amount > 3 || amount > session.stones) {
+    return ctx.reply(`Retire 1, 2 ou 3 pedras. Restam ${session.stones}.`);
+  }
+  session.stones -= amount;
+  if (session.stones === 0) {
+    ctx.store.deleteSession(key);
+    ctx.store.addCoins(ctx.sender, 30);
+    return ctx.reply('🎉 Você tirou a última pedra e ganhou! +30 moedas', { react: '🎉' });
+  }
+  const botTake = nimBotMove(session.stones);
+  session.stones -= botTake;
+  if (session.stones === 0) {
+    ctx.store.deleteSession(key);
+    return ctx.reply(`🤖 Eu tirei ${botTake} e fiquei com a última pedra. Eu ganhei!`, { react: '🤖' });
+  }
+  ctx.store.touchSession(key, session);
+  return ctx.reply(`Eu tirei ${botTake}.\n\n${nimStatus(session.stones)}`);
+}
+
 export function handleMessage(ctx) {
   const plain = ctx.body.trim();
   if (!plain) return false;
@@ -566,6 +725,12 @@ export function handleMessage(ctx) {
   const unoKey = keyFor(ctx, 'uno');
   if (ctx.store.getSession(unoKey) && /^[1-9]$/.test(plain)) {
     playUnoTurn(ctx, ctx.store.getSession(unoKey), unoKey, Number(plain) - 1);
+    return true;
+  }
+
+  const nimKey = keyFor(ctx, 'nim');
+  if (ctx.store.getSession(nimKey) && /^[1-3]$/.test(plain)) {
+    playNimTurn(ctx, ctx.store.getSession(nimKey), nimKey, Number(plain));
     return true;
   }
 

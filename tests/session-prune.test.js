@@ -63,7 +63,7 @@ test('pruneSessionFiles cria backup e reescreve apenas arquivos alterados', () =
   fs.mkdirSync(sessionDir, { recursive: true });
   fs.writeFileSync(
     path.join(sessionDir, 'session-a.json'),
-    JSON.stringify({ _sessions: { a: session(1, -1), b: session(2, 2) } }),
+    JSON.stringify({ _sessions: { a: session(1, -1), b: session(2, 2) } })
   );
   fs.writeFileSync(path.join(sessionDir, 'session-b.json'), JSON.stringify({ _sessions: { a: session(1, -1) } }));
 
@@ -72,8 +72,14 @@ test('pruneSessionFiles cria backup e reescreve apenas arquivos alterados', () =
   assert.equal(result.changed, 1);
   assert.ok(result.backup);
   assert.equal(fs.existsSync(path.join(result.backup, 'session-a.json')), true);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(result.backup, 'session-a.json'), 'utf8'))._sessions.b.indexInfo.closed, 2);
-  assert.equal(Object.keys(JSON.parse(fs.readFileSync(path.join(sessionDir, 'session-a.json'), 'utf8'))._sessions).length, 1);
+  assert.equal(
+    JSON.parse(fs.readFileSync(path.join(result.backup, 'session-a.json'), 'utf8'))._sessions.b.indexInfo.closed,
+    2
+  );
+  assert.equal(
+    Object.keys(JSON.parse(fs.readFileSync(path.join(sessionDir, 'session-a.json'), 'utf8'))._sessions).length,
+    1
+  );
 
   const dry = pruneSessionFiles({ sessionDir, backupRoot, keep: 1, dryRun: true });
   assert.equal(dry.changed, 0);

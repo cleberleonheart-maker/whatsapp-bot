@@ -14,9 +14,14 @@ test('attp registrado na categoria Mídia com aliases', () => {
 test('attp exige texto', async () => {
   const sent = [];
   const ctx = {
-    prefix: '!', text: '', jid: 'jid', msg: { key: {} },
+    prefix: '!',
+    text: '',
+    jid: 'jid',
+    msg: { key: {} },
     sock: { sendMessage: async () => {} },
-    reply: async (text) => { sent.push(text); }
+    reply: async (text) => {
+      sent.push(text);
+    },
   };
   await findCommand('attp').run(ctx);
   assert.match(sent[0], /!attp Seu texto/);

@@ -8,7 +8,7 @@ export const EVENTS = [
     icon: '💰',
     goal: 5000,
     reward: 200,
-    hint: 'Ganhe moedas com daily, trabalhos, batalhas e missões.'
+    hint: 'Ganhe moedas com daily, trabalhos, batalhas e missões.',
   },
   {
     id: 'trabalho',
@@ -16,7 +16,7 @@ export const EVENTS = [
     icon: '💼',
     goal: 40,
     reward: 160,
-    hint: 'Use `!trabalho` para somar progresso.'
+    hint: 'Use `!trabalho` para somar progresso.',
   },
   {
     id: 'missoes',
@@ -24,7 +24,7 @@ export const EVENTS = [
     icon: '📜',
     goal: 30,
     reward: 150,
-    hint: 'Resgate missões diárias com `!missoes resgatar`.'
+    hint: 'Resgate missões diárias com `!missoes resgatar`.',
   },
   {
     id: 'investimentos',
@@ -32,7 +32,7 @@ export const EVENTS = [
     icon: '📊',
     goal: 25,
     reward: 150,
-    hint: 'Use `!investir <valor>` para somar progresso.'
+    hint: 'Use `!investir <valor>` para somar progresso.',
   },
   {
     id: 'vitorias',
@@ -40,8 +40,8 @@ export const EVENTS = [
     icon: '⚔️',
     goal: 20,
     reward: 180,
-    hint: 'Vença batalhas no RPG com `!batalha`.'
-  }
+    hint: 'Vença batalhas no RPG com `!batalha`.',
+  },
 ];
 
 const MEDALS = ['🥇', '🥈', '🥉'];
@@ -51,7 +51,7 @@ export function weekState(date = new Date()) {
   return {
     ...info,
     event: EVENTS[info.week % EVENTS.length],
-    nextEvent: EVENTS[(info.week + 1) % EVENTS.length]
+    nextEvent: EVENTS[(info.week + 1) % EVENTS.length],
   };
 }
 
@@ -93,10 +93,10 @@ export const eventoCommands = [
         const { level, leveledUp } = ctx.store.addXp(ctx.sender, 40);
         return ctx.reply(
           `🎉 *Evento concluído!*\n\n` +
-          `Recompensa: *${formatNumber(reward)} moedas* (${bonus.label})\n` +
-          `Sua posição no ranking: *#${position}*\n` +
-          `+40 XP | Nível ${level}${leveledUp ? ' 🎉' : ''}\n` +
-          `Saldo: ${formatNumber(ctx.store.user(ctx.sender).coins)} moedas`,
+            `Recompensa: *${formatNumber(reward)} moedas* (${bonus.label})\n` +
+            `Sua posição no ranking: *#${position}*\n` +
+            `+40 XP | Nível ${level}${leveledUp ? ' 🎉' : ''}\n` +
+            `Saldo: ${formatNumber(ctx.store.user(ctx.sender).coins)} moedas`,
           { react: '🎉' }
         );
       }
@@ -105,16 +105,16 @@ export const eventoCommands = [
       const bonus = bonusFor(position);
       return ctx.reply(
         `${event.icon} *${event.name}* \`${weekState().key}\`\n\n` +
-        `${progressBar(progress, event.goal)} ${formatNumber(progress)}/${formatNumber(event.goal)}\n` +
-        `${event.hint}\n\n` +
-        `Recompensa base: *${formatNumber(event.reward)} moedas* + 40 XP\n` +
-        `Seu bônus: *${bonus.label}* (#${position} no ranking)\n` +
-        `Resgatado: ${claimed ? '✅' : progress >= event.goal ? '🎁 `!evento resgatar`' : '⏳'}\n\n` +
-        `Próximo: ${nextEvent.icon} ${nextEvent.name}\n` +
-        `Novo evento em ${formatDate(next, ctx.config.timezone)}`,
+          `${progressBar(progress, event.goal)} ${formatNumber(progress)}/${formatNumber(event.goal)}\n` +
+          `${event.hint}\n\n` +
+          `Recompensa base: *${formatNumber(event.reward)} moedas* + 40 XP\n` +
+          `Seu bônus: *${bonus.label}* (#${position} no ranking)\n` +
+          `Resgatado: ${claimed ? '✅' : progress >= event.goal ? '🎁 `!evento resgatar`' : '⏳'}\n\n` +
+          `Próximo: ${nextEvent.icon} ${nextEvent.name}\n` +
+          `Novo evento em ${formatDate(next, ctx.config.timezone)}`,
         { react: event.icon }
       );
-    }
+    },
   },
   {
     name: 'economiarank',
@@ -127,21 +127,18 @@ export const eventoCommands = [
       if (!ranking.length) return ctx.reply('Ainda não há usuários no ranking.');
       const lines = ranking.map((entry, index) => {
         const medal = MEDALS[index] || `${index + 1}.`;
-        const parts = [
-          `${formatNumber(entry.coins)} carteira`,
-          `${formatNumber(entry.bank)} banco`
-        ];
+        const parts = [`${formatNumber(entry.coins)} carteira`, `${formatNumber(entry.bank)} banco`];
         if (entry.debt) parts.push(`-${formatNumber(entry.debt)} imposto`);
         return `${medal} ${participantLabel(ctx, entry.jid)} — *${formatNumber(entry.total)}* (${parts.join(', ')})`;
       });
       const position = ctx.store.economyPosition(ctx.sender);
       return ctx.reply(
         `🏆 *Ranking de economia*\n\n${lines.join('\n')}\n\n` +
-        `Sua posição: *#${position}*\n` +
-        `Bônus de evento: 🥇 +50% | 🥈 +25% | 🥉 +10%\n` +
-        `Patrimônio = carteira + banco - imposto pendente.`,
+          `Sua posição: *#${position}*\n` +
+          `Bônus de evento: 🥇 +50% | 🥈 +25% | 🥉 +10%\n` +
+          `Patrimônio = carteira + banco - imposto pendente.`,
         { react: '🏆' }
       );
-    }
-  }
+    },
+  },
 ];

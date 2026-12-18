@@ -1,14 +1,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomInt, randomItem, shuffle, normalize, clamp } from '../utils.js';
+import { randomInt, randomItem, shuffle, normalize, clamp, LIMITS } from '../utils.js';
 
-const quizQuestions = JSON.parse(
-  fs.readFileSync(path.resolve(process.cwd(), 'data/quiz.json'), 'utf8')
-).questions;
+const quizQuestions = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'data/quiz.json'), 'utf8')).questions;
 
 const WORDS = [
-  'abacaxi', 'computador', 'girafa', 'chocolate', 'montanha', 'bicicleta',
-  'oceanografia', 'teclado', 'geladeira', 'paraquedas', 'abacate', 'nanico'
+  'abacaxi',
+  'computador',
+  'girafa',
+  'chocolate',
+  'montanha',
+  'bicicleta',
+  'oceanografia',
+  'teclado',
+  'geladeira',
+  'paraquedas',
+  'abacate',
+  'nanico',
 ];
 
 const GALLOWS = [
@@ -18,7 +26,7 @@ const GALLOWS = [
   '  +---+\n  |   |\n  O   |\n /|   |\n      |\n      |\n=========',
   '  +---+\n  |   |\n  O   |\n /|\\  |\n      |\n      |\n=========',
   '  +---+\n  |   |\n  O   |\n /|\\  |\n  /   |\n      |\n=========',
-  '  +---+\n  |   |\n  O   |\n /|\\  |\n  / \\ |\n      |\n========='
+  '  +---+\n  |   |\n  O   |\n /|\\  |\n  / \\ |\n      |\n=========',
 ];
 
 const PPT_EMOJI = { pedra: '🪨', papel: '📄', tesoura: '✂️' };
@@ -46,6 +54,7 @@ export const jogosCommands = [
     name: 'ppt',
     aliases: ['pedra', 'jokempô', 'jokenpo'],
     category: 'Jogos',
+    emoji: '✊',
     description: 'Pedra, papel e tesoura contra o bot',
     usage: '!ppt pedra',
     run(ctx) {
@@ -56,19 +65,26 @@ export const jogosCommands = [
       const bot = randomItem(['pedra', 'papel', 'tesoura']);
       let result = 'Empate!';
       let emoji = '🤝';
-      if (PPT_BEATS[choice] === bot) { result = 'Você ganhou! 🎉'; emoji = '🏆'; }
-      if (PPT_BEATS[bot] === choice) { result = 'Eu ganhei! 😄'; emoji = '🤖'; }
+      if (PPT_BEATS[choice] === bot) {
+        result = 'Você ganhou! 🎉';
+        emoji = '🏆';
+      }
+      if (PPT_BEATS[bot] === choice) {
+        result = 'Eu ganhei! 😄';
+        emoji = '🤖';
+      }
       return ctx.reply(
         `${PPT_EMOJI[choice]} Você: *${PPT_NAMES[choice]}*\n` +
-        `${PPT_EMOJI[bot]} Eu: *${PPT_NAMES[bot]}*\n\n${emoji} ${result}`,
+          `${PPT_EMOJI[bot]} Eu: *${PPT_NAMES[bot]}*\n\n${emoji} ${result}`,
         { react: emoji }
       );
-    }
+    },
   },
   {
     name: 'dado',
     aliases: ['roll', 'rolar'],
     category: 'Jogos',
+    emoji: '🎲',
     description: 'Rolar dados (ex: 2d20)',
     usage: '!dado [quantidade]d[lados]',
     run(ctx) {
@@ -78,22 +94,20 @@ export const jogosCommands = [
       const rolls = Array.from({ length: amount }, () => randomInt(1, sides));
       const total = rolls.reduce((sum, value) => sum + value, 0);
       const formatted = rolls.map((value) => `\`${value}\``).join(' + ');
-      return ctx.reply(
-        `🎲 *${amount}d${sides}*\n${formatted}${amount > 1 ? ` = *${total}*` : ''}`,
-        { react: '🎲' }
-      );
-    }
+      return ctx.reply(`🎲 *${amount}d${sides}*\n${formatted}${amount > 1 ? ` = *${total}*` : ''}`, { react: '🎲' });
+    },
   },
   {
     name: 'caracoroa',
     aliases: ['coinflip', 'caraoudorada'],
     category: 'Jogos',
+    emoji: '🪙',
     description: 'Cara ou coroa',
     usage: '!moeda',
     run(ctx) {
       const result = randomItem(['Cara', 'Coroa']);
       return ctx.reply(`🪙 A moeda caiu em *${result}*!`, { react: '🪙' });
-    }
+    },
   },
   {
     name: 'par',
@@ -113,10 +127,10 @@ export const jogosCommands = [
       const userWon = (choice === 'par') === isEven;
       return ctx.reply(
         `Você: *${number}* | Eu: *${botNumber}* | Total: *${total}* (${isEven ? 'par' : 'ímpar'})\n` +
-        `${userWon ? 'Você ganhou! 🎉' : 'Eu ganhei! 🤖'}`,
+          `${userWon ? 'Você ganhou! 🎉' : 'Eu ganhei! 🤖'}`,
         { react: userWon ? '🎉' : '🤖' }
       );
-    }
+    },
   },
   {
     name: 'adivinha',
@@ -133,8 +147,10 @@ export const jogosCommands = [
       if (existing) ctx.store.deleteSession(key);
       const max = clamp(Number.parseInt(ctx.args[0], 10) || 100, 10, 10000);
       ctx.store.session(key, { type: 'adivinha', secret: randomInt(1, max), max, attempts: 0 });
-      return ctx.reply(`🎯 Pensei em um número entre *1* e *${max}*. Envie seu palpite! (${ctx.prefix}adivinha sair para sair)`);
-    }
+      return ctx.reply(
+        `🎯 Pensei em um número entre *1* e *${max}*. Envie seu palpite! (${ctx.prefix}adivinha sair para sair)`
+      );
+    },
   },
   {
     name: 'quiz',
@@ -155,14 +171,18 @@ export const jogosCommands = [
       if (!session) {
         const question = randomItem(quizQuestions);
         session = ctx.store.session(key, {
-          type: 'quiz', question, score: 0, correct: 0, asked: 0
+          type: 'quiz',
+          question,
+          score: 0,
+          correct: 0,
+          asked: 0,
         });
         return ctx.reply(formatQuiz(session));
       }
 
       if (arg) return answerQuiz(ctx, session, key, arg);
       return ctx.reply(formatQuiz(session));
-    }
+    },
   },
   {
     name: 'forca',
@@ -181,9 +201,13 @@ export const jogosCommands = [
       }
 
       if (!session) {
-        const word = randomItem(WORDS.filter((item) => !/[^\x00-\x7F]/.test(item))).toUpperCase();
-        session = ctx.store.session(key, {
-          type: 'forca', word, guesses: [], errors: 0, maxErrors: 6
+        const word = randomItem(WORDS.filter((item) => !/[\u0080-\uFFFF]/.test(item))).toUpperCase();
+        ctx.store.session(key, {
+          type: 'forca',
+          word,
+          guesses: [],
+          errors: 0,
+          maxErrors: 6,
         });
         return ctx.reply(
           `*Jogo da Forca*\n\n${GALLOWS[0]}\n\n${board(word, new Set())}\n\nEnvie uma letra ou \`${ctx.prefix}forca letra\`.`
@@ -192,7 +216,7 @@ export const jogosCommands = [
 
       if (arg) return guessLetter(ctx, session, key, arg);
       return ctx.reply('Envie uma letra para jogar.');
-    }
+    },
   },
   {
     name: 'sorteio',
@@ -212,7 +236,7 @@ export const jogosCommands = [
         `🎉 *Sorteio*\n\n${winners.map((winner, index) => `${index + 1}º: @${winner.split('@')[0]}`).join('\n')}`,
         { mentions: winners, react: '🎉' }
       );
-    }
+    },
   },
   {
     name: 'enquete',
@@ -221,22 +245,30 @@ export const jogosCommands = [
     description: 'Criar uma enquete no grupo',
     usage: '!enquete Pergunta|Opção 1|Opção 2',
     run(ctx) {
-      const parts = ctx.text.split('|').map((part) => part.trim()).filter(Boolean);
+      const parts = ctx.text
+        .split('|')
+        .map((part) => part.trim())
+        .filter(Boolean);
       if (parts.length < 3) {
         return ctx.reply(`Use: \`${ctx.prefix}enquete Pergunta|Opção 1|Opção 2\``);
       }
       const [name, ...options] = parts;
+      if (name.length > LIMITS.pollName) return ctx.reply(`Pergunta deve ter até ${LIMITS.pollName} caracteres.`);
       if (options.length > 10) return ctx.reply('Máximo de 10 opções.');
+      if (options.some((option) => option.length > LIMITS.pollOption))
+        return ctx.reply(`Opções devem ter até ${LIMITS.pollOption} caracteres.`);
       return ctx.send({ poll: { name, options: options.map((optionName) => ({ optionName })), selectableCount: 1 } });
-    }
-  }
+    },
+  },
 ];
 
 function formatQuiz(session) {
   const { question } = session;
   const options = question.options.map((option, index) => `${index + 1}️⃣ ${option}`).join('\n');
-  return `🧠 *Quiz* (${session.asked ? `placar ${session.correct}/${session.asked}` : 'nova rodada'})\n\n` +
-    `*${question.question}*\n\n${options}\n\nResponda com o número da opção.`;
+  return (
+    `🧠 *Quiz* (${session.asked ? `placar ${session.correct}/${session.asked}` : 'nova rodada'})\n\n` +
+    `*${question.question}*\n\n${options}\n\nResponda com o número da opção.`
+  );
 }
 
 function answerQuiz(ctx, session, key, answer) {
@@ -254,13 +286,16 @@ function answerQuiz(ctx, session, key, answer) {
   ctx.store.touchSession(key, { question: nextQuestion });
   return ctx.reply(
     `${correct ? '✅ Acertou!' : `❌ Errou! A resposta era *${answerText}*.`}\n\n` +
-    `Placar: *${session.correct}/${session.asked}*\n\n${formatQuiz(ctx.store.getSession(key))}`,
+      `Placar: *${session.correct}/${session.asked}*\n\n${formatQuiz(ctx.store.getSession(key))}`,
     { react: correct ? '✅' : '❌' }
   );
 }
 
 function guessLetter(ctx, session, key, letter) {
-  const clean = letter.replace(/[^a-z]/gi, '').slice(0, 1).toLowerCase();
+  const clean = letter
+    .replace(/[^a-z]/gi, '')
+    .slice(0, 1)
+    .toLowerCase();
   if (!clean) return ctx.reply('Envie apenas uma letra.');
   if (session.guesses.includes(clean)) return ctx.reply('Você já tentou essa letra.');
 
@@ -280,7 +315,7 @@ function guessLetter(ctx, session, key, letter) {
 
   return ctx.reply(
     `${GALLOWS[session.errors]}\n\n${current}\n\n` +
-    `Erros: ${session.errors}/${session.maxErrors} | Letras: ${session.guesses.join(', ')}`
+      `Erros: ${session.errors}/${session.maxErrors} | Letras: ${session.guesses.join(', ')}`
   );
 }
 

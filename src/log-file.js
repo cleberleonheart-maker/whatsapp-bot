@@ -36,8 +36,25 @@ export function appendLogLine(filePath, line, maxBytes = config.logMaxBytes, max
   fs.appendFileSync(filePath, `${line.replace(ANSI, '')}\n`);
 }
 
+const logBuffer = [];
+let logTimer = null;
+
+export function flushLogBuffer() {
+  if (!logBuffer.length) return;
+  if (logTimer) clearInterval(logTimer);
+  logTimer = null;
+  const lines = logBuffer.splice(0);
+  appendLogLine(config.logFile, lines.join('\n'));
+}
+
 export function appendLog(...args) {
   if (!config.logToFile) return;
   const stamp = new Date().toLocaleTimeString('pt-BR', { hour12: false });
-  appendLogLine(config.logFile, `[${stamp}] ${args.map(formatArg).join(' ')}`);
+  logBuffer.push(`[${stamp}] ${args.map(formatArg).join(' ')}`);
+  if (logBuffer.length >= 50) {
+    flushLogBuffer();
+  } else if (!logTimer) {
+    logTimer = setInterval(flushLogBuffer, 1000);
+    logTimer.unref?.();
+  }
 }

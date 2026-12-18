@@ -6,6 +6,7 @@ import path from 'node:path';
 import { Store } from '../src/store.js';
 import { commands, findCommand } from '../src/commands/index.js';
 import { matchesBadWord } from '../src/utils.js';
+import { unwrapMessage, messageText, handleAutoResponse, moderate } from '../src/client.js';
 
 const JID = '120363000000000002@g.us';
 const SENDER = '5511999999999@s.whatsapp.net';
@@ -37,7 +38,7 @@ function makeCtx(store, overrides = {}) {
       sent.push({ text, options });
       return { key: { id: 'mock' } };
     },
-    react: async () => {}
+    react: async () => {},
   };
   return Object.assign(ctx, overrides);
 }
@@ -117,6 +118,65 @@ test('palavrao: filtro usa palavras personalizadas com caracteres especiais', ()
   assert.equal(matchesBadWord({ customBadWords: ['besteira'] }, 'sem nada'), false);
 });
 
+test('client: extrai texto de mensagens encapsuladas', () => {
+  const msg = { message: { viewOnceMessageV2: { message: { imageMessage: { caption: 'oi' } } } } };
+  assert.equal(messageText(msg), 'oi');
+  assert.ok(unwrapMessage(msg.message).imageMessage);
+  assert.equal(messageText({ message: { conversation: 'ola' } }), 'ola');
+});
+
+test('client: autoresposta só responde quando habilitada', () => {
+  const { store, directory } = tempStore();
+  try {
+    const group = store.group(JID);
+    group.autoResponseEnabled = true;
+    group.autoResponses = [{ trigger: 'oi', response: 'Olá!' }];
+    const sent = [];
+    const sock = {
+      sendMessage: async (...args) => {
+        sent.push(args);
+        return {};
+      },
+    };
+    const msg = { key: { remoteJid: JID }, message: { conversation: 'oi tudo bem' } };
+    handleAutoResponse(sock, msg, JID, store);
+    assert.equal(sent.length, 1);
+    group.autoResponseEnabled = false;
+    handleAutoResponse(sock, msg, JID, store);
+    assert.equal(sent.length, 1);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('client: moderação bloqueia link mas poupa o dono', async () => {
+  const { store, directory } = tempStore();
+  try {
+    store.group(JID).antilink = true;
+    const sent = [];
+    const sock = {
+      groupMetadataCache: new Map(),
+      user: { id: '555195502709.38@s.whatsapp.net' },
+      sendMessage: async (...args) => {
+        sent.push(args);
+        return {};
+      },
+    };
+    const msg = {
+      key: { remoteJid: JID, participant: SENDER, fromMe: false },
+      message: { conversation: 'https://chat.whatsapp.com/abc' },
+    };
+    assert.equal(await moderate(sock, msg, JID, store), true);
+    assert.equal(sent.length, 2);
+
+    const fromOwner = { ...msg, key: { ...msg.key, participant: '555195502709@s.whatsapp.net' } };
+    assert.equal(await moderate(sock, fromOwner, JID, store), false);
+    assert.equal(sent.length, 2);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('infogrupo: mostra dados da metadata do grupo', async () => {
   const { store, directory } = tempStore();
   try {
@@ -125,10 +185,7 @@ test('infogrupo: mostra dados da metadata do grupo', async () => {
       desc: 'Descrição do grupo',
       owner: SENDER,
       creation: 1700000000,
-      participants: [
-        { id: SENDER, admin: 'admin' },
-        { id: OTHER }
-      ]
+      participants: [{ id: SENDER, admin: 'admin' }, { id: OTHER }],
     };
     const ctx = makeCtx(store, { sock: { groupMetadata: async () => metadata } });
     await findCommand('infogrupo').run(ctx);

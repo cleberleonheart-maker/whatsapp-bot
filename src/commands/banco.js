@@ -34,16 +34,16 @@ export const bancoCommands = [
       const nextInterest = new Date((user.bankInterestAt || Date.now()) + INTEREST_PERIOD);
       return ctx.reply(
         `🏦 *Banco de @${ctx.sender.split('@')[0]}*\n\n` +
-        `Carteira: *${user.coins}* moedas\n` +
-        `Banco: *${user.bank || 0}* moedas\n` +
-        `Juros recebidos: ${interest ? `*+${interest}*` : '—'}\n` +
-        `Imposto pendente: *${user.taxDebt || 0}* moedas\n\n` +
-        `Depositar: \`${ctx.prefix}depositar <valor>\`\n` +
-        `Sacar: \`${ctx.prefix}sacar <valor>\`\n` +
-        `Próximos juros: ${formatDate(nextInterest, ctx.config.timezone)}`,
+          `Carteira: *${user.coins}* moedas\n` +
+          `Banco: *${user.bank || 0}* moedas\n` +
+          `Juros recebidos: ${interest ? `*+${interest}*` : '—'}\n` +
+          `Imposto pendente: *${user.taxDebt || 0}* moedas\n\n` +
+          `Depositar: \`${ctx.prefix}depositar <valor>\`\n` +
+          `Sacar: \`${ctx.prefix}sacar <valor>\`\n` +
+          `Próximos juros: ${formatDate(nextInterest, ctx.config.timezone)}`,
         { react: '🏦' }
       );
-    }
+    },
   },
   {
     name: 'depositar',
@@ -59,7 +59,7 @@ export const bancoCommands = [
       }
       const user = ctx.store.user(ctx.sender);
       return ctx.reply(`🏦 Você depositou *${amount} moedas*. Saldo bancário: *${user.bank}*.`);
-    }
+    },
   },
   {
     name: 'sacar',
@@ -71,11 +71,13 @@ export const bancoCommands = [
       const amount = parseAmount(ctx.args[0]);
       if (amount < 1) return ctx.reply(`Use: \`${ctx.prefix}sacar <valor>\`.`);
       if (!ctx.store.withdrawCoins(ctx.sender, amount)) {
-        return ctx.reply(`Saldo bancário insuficiente. Você tem ${ctx.store.user(ctx.sender).bank || 0} moedas no banco.`);
+        return ctx.reply(
+          `Saldo bancário insuficiente. Você tem ${ctx.store.user(ctx.sender).bank || 0} moedas no banco.`
+        );
       }
       const user = ctx.store.user(ctx.sender);
       return ctx.reply(`💸 Você sacou *${amount} moedas*. Carteira: *${user.coins}*.`);
-    }
+    },
   },
   {
     name: 'trabalho',
@@ -103,12 +105,12 @@ export const bancoCommands = [
 
       return ctx.reply(
         `💼 Você trabalhou como *${job}* e recebeu *${net} moedas*.\n` +
-        `Bruto: ${gross} | Imposto retido: ${Math.floor(gross * 0.1)}${latePenalty ? ' | Multa por atraso: 20%' : ''}` +
-        `${bonusEvent ? '\n✨ Você fez um serviço extra e ganhou um bônus!' : ''}\n` +
-        `Use \`${ctx.prefix}imposto pagar\` para ficar em dia.`,
+          `Bruto: ${gross} | Imposto retido: ${Math.floor(gross * 0.1)}${latePenalty ? ' | Multa por atraso: 20%' : ''}` +
+          `${bonusEvent ? '\n✨ Você fez um serviço extra e ganhou um bônus!' : ''}\n` +
+          `Use \`${ctx.prefix}imposto pagar\` para ficar em dia.`,
         { react: '💼' }
       );
-    }
+    },
   },
   {
     name: 'investir',
@@ -145,13 +147,13 @@ export const bancoCommands = [
 
       return ctx.reply(
         `${profit ? '📈' : '📉'} *Investimento ${profit ? 'lucrativo' : 'com prejuízo'}*\n\n` +
-        `Aplicado: ${amount} moedas\n` +
-        `Retorno: ${result} moedas (${difference >= 0 ? '+' : ''}${difference})\n` +
-        `${tax ? `Imposto sobre o lucro: ${tax} moedas\n` : ''}` +
-        `Saldo: ${ctx.store.user(ctx.sender).coins} moedas`,
+          `Aplicado: ${amount} moedas\n` +
+          `Retorno: ${result} moedas (${difference >= 0 ? '+' : ''}${difference})\n` +
+          `${tax ? `Imposto sobre o lucro: ${tax} moedas\n` : ''}` +
+          `Saldo: ${ctx.store.user(ctx.sender).coins} moedas`,
         { react: profit ? '📈' : '📉' }
       );
-    }
+    },
   },
   {
     name: 'imposto',
@@ -173,12 +175,12 @@ export const bancoCommands = [
       const debt = user.taxDebt || 0;
       return ctx.reply(
         `🧾 *Situação fiscal*\n\n` +
-        `Imposto pendente: *${debt} moedas*\n` +
-        `Carteira: ${user.coins} moedas\n` +
-        `Pagamentos: ${user.taxesPaid || 0}\n\n` +
-        `Com dívida ativa, o trabalho rende 20% menos.\n` +
-        `Pague com \`${ctx.prefix}imposto pagar\`.`
+          `Imposto pendente: *${debt} moedas*\n` +
+          `Carteira: ${user.coins} moedas\n` +
+          `Pagamentos: ${user.taxesPaid || 0}\n\n` +
+          `Com dívida ativa, o trabalho rende 20% menos.\n` +
+          `Pague com \`${ctx.prefix}imposto pagar\`.`
       );
-    }
-  }
+    },
+  },
 ];

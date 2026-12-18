@@ -29,7 +29,13 @@ test('play: limite padrão de vídeo aceita clipes de 216s', () => {
 
 test('play: exige consulta', async () => {
   let reply = '';
-  const ctx = { text: '   ', prefix: '!', reply: async (text) => { reply = text; } };
+  const ctx = {
+    text: '   ',
+    prefix: '!',
+    reply: async (text) => {
+      reply = text;
+    },
+  };
   await findCommand('play').run(ctx);
   assert.match(reply, /Use:.*play/);
 

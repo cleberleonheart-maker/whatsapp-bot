@@ -41,14 +41,16 @@ function makeCtx(store, overrides = {}) {
       },
       groupParticipantsUpdate: async (jid, participants, action) => {
         sent.push({ jid, action, participants });
-      }
+      },
     },
     reply: async (text, options = {}) => {
       sent.push({ payload: { text }, options });
       return { key: { id: 'mock' } };
     },
-    send: async (payload, options = {}) => { sent.push({ payload, options }); },
-    react: async () => {}
+    send: async (payload, options = {}) => {
+      sent.push({ payload, options });
+    },
+    react: async () => {},
   };
   return Object.assign(ctx, overrides);
 }
@@ -67,7 +69,10 @@ test('atividade: ranking e inativos usam dados por grupo', () => {
 
     const members = [{ id: SENDER, admin: true }, { id: OTHER }, { id: '5511777777777@s.whatsapp.net' }];
     const inactive = store.inactiveMembers(JID, members, 3);
-    assert.deepEqual(inactive.map((member) => member.id), [OTHER, '5511777777777@s.whatsapp.net']);
+    assert.deepEqual(
+      inactive.map((member) => member.id),
+      [OTHER, '5511777777777@s.whatsapp.net']
+    );
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -83,7 +88,7 @@ test('atividade: comandos rankativo e inativos respondem', async () => {
 
     ctx = makeCtx(store, {
       args: ['2'],
-      groupMembers: [{ id: SENDER }, { id: OTHER }]
+      groupMembers: [{ id: SENDER }, { id: OTHER }],
     });
     await findCommand('inativos').run(ctx);
     assert.match(ctx.sent[0].payload.text, /Membros com menos de 2 acoes|Membros com menos de 2 ações/);
@@ -105,7 +110,7 @@ test('moderação: autoresposta, mute e cooldown persistem no grupo', async () =
 
     const target = { participant: OTHER };
     ctx = makeCtx(store, {
-      msg: { key: { remoteJid: JID, participant: SENDER }, message: { extendedTextMessage: { contextInfo: target } } }
+      msg: { key: { remoteJid: JID, participant: SENDER }, message: { extendedTextMessage: { contextInfo: target } } },
     });
     await findCommand('mute').run(ctx);
     assert.ok(store.group(JID).muted.includes(OTHER));
@@ -113,6 +118,26 @@ test('moderação: autoresposta, mute e cooldown persistem no grupo', async () =
     ctx = makeCtx(store, { args: ['3000'] });
     await findCommand('cooldown').run(ctx);
     assert.equal(store.group(JID).cooldown, 3000);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('moderação: alvo LID é salvo com o número real do membro', async () => {
+  const { store, directory } = tempStore();
+  const lid = '96916675285036@lid';
+  const phone = '5596916675285@s.whatsapp.net';
+  try {
+    const ctx = makeCtx(store, {
+      groupMembers: [{ id: lid, lid, jid: phone }],
+      msg: {
+        key: { remoteJid: JID, participant: SENDER },
+        message: { extendedTextMessage: { contextInfo: { participant: lid } } },
+      },
+    });
+    await findCommand('mute').run(ctx);
+    assert.ok(store.group(JID).muted.includes(phone));
+    assert.ok(!store.group(JID).muted.includes(lid));
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -130,9 +155,14 @@ test('jogo da velha: sessão interativa e jogada por mensagem simples', async ()
       sendMessage: async (jid, payload) => {
         sent.push({ jid, payload });
         return { key: { id: 'mock' } };
-      }
+      },
     };
-    await handleMessage(sock, { key: { remoteJid: JID, participant: SENDER }, message: { conversation: '5' }, pushName: 'Ana' }, store, commands);
+    await handleMessage(
+      sock,
+      { key: { remoteJid: JID, participant: SENDER }, message: { conversation: '5' }, pushName: 'Ana' },
+      store,
+      commands
+    );
     assert.ok(sent.some((entry) => /Jogo da velha|venceu|venci|Empate/.test(entry.payload.text || '')));
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });

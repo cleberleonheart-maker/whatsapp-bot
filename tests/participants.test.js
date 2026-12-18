@@ -5,7 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../src/store.js';
 import { commands, findCommand } from '../src/commands/index.js';
-import { formatPhone, participantLabel, phoneJidFor } from '../src/participants.js';
+import {
+  formatPhone,
+  participantKey,
+  participantLabel,
+  phoneJidFor,
+  resolveTarget,
+  targetIsProtected,
+} from '../src/participants.js';
 
 const LID = '96916675285036@lid';
 const PHONE = '5596916675285@s.whatsapp.net';
@@ -18,13 +25,22 @@ function tempStore() {
 function makeCtx(store, groupMembers = []) {
   const sent = [];
   return {
-    store, sent, registry: commands, args: [], text: '', prefix: '!',
+    store,
+    sent,
+    registry: commands,
+    args: [],
+    text: '',
+    prefix: '!',
     config: { timezone: 'America/Sao_Paulo', botName: 'BrincaBot' },
-    jid: '120363000000000001@g.us', sender: LID,
+    jid: '120363000000000001@g.us',
+    sender: LID,
     msg: { key: { remoteJid: '120363000000000001@g.us', participant: LID }, message: {} },
     groupMembers,
-    reply: async (text) => { sent.push({ text }); return { key: {} }; },
-    react: async () => {}
+    reply: async (text) => {
+      sent.push({ text });
+      return { key: {} };
+    },
+    react: async () => {},
   };
 }
 
@@ -53,6 +69,22 @@ test('participantes: usa participantPn da mensagem quando não há metadata', ()
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('participantes: chave canônica unifica LID e número real', () => {
+  const ctx = makeCtx(null, [{ id: LID, lid: LID, jid: PHONE, name: 'João' }]);
+  assert.equal(participantKey(ctx, LID), participantKey(ctx, PHONE));
+  assert.equal(resolveTarget(ctx, LID), PHONE);
+  assert.equal(resolveTarget(ctx, '5511000000000@s.whatsapp.net'), '');
+});
+
+test('participantes: alvos protegidos bloqueiam moderação indevida', () => {
+  const ctx = makeCtx(null, [{ id: LID, lid: LID, jid: PHONE, admin: true }]);
+  ctx.sender = '5511000000000@s.whatsapp.net';
+  ctx.config.ownerNumber = '5599999999999';
+  assert.match(targetIsProtected(ctx, LID), /administrador/);
+  assert.match(targetIsProtected(ctx, '5599999999999@s.whatsapp.net'), /dono do bot/);
+  assert.match(targetIsProtected(ctx, ctx.sender), /si mesmo/);
 });
 
 test('economiarank: exibe número real em vez do LID', async () => {

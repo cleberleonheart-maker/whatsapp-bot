@@ -6,7 +6,9 @@ import { weekInfo } from './utils.js';
 function loadJson(file, fallback) {
   try {
     if (!fs.existsSync(file)) return fallback;
-    return { ...fallback, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (Array.isArray(fallback)) return Array.isArray(parsed) ? parsed : fallback;
+    return { ...fallback, ...parsed };
   } catch {
     return fallback;
   }
@@ -32,13 +34,13 @@ const USER_DEFAULTS = {
   jobs: 0,
   investments: 0,
   taxesPaid: 0,
-  taxDebt: 0
+  taxDebt: 0,
 };
 
 const EVENT_DEFAULTS = {
   week: '',
   counters: {},
-  claimed: []
+  claimed: [],
 };
 
 const GROUP_DEFAULTS = {
@@ -55,7 +57,8 @@ const GROUP_DEFAULTS = {
   blacklist: [],
   rules: [],
   customBadWords: [],
-  cooldown: config.cooldown
+  modLog: [],
+  cooldown: config.cooldown,
 };
 
 function cloneGroupDefaults() {
@@ -67,7 +70,8 @@ function cloneGroupDefaults() {
     warnings: {},
     blacklist: [],
     rules: [],
-    customBadWords: []
+    customBadWords: [],
+    modLog: [],
   };
 }
 
@@ -79,6 +83,8 @@ export class Store {
     this.statsFile = path.join(directory, 'stats.json');
     this.activityFile = path.join(directory, 'activity.json');
     this.eventsFile = path.join(directory, 'events.json');
+    this.remindersFile = path.join(directory, 'reminders.json');
+    this.processedMessagesFile = path.join(directory, 'processed-messages.json');
     this.users = loadJson(this.usersFile, {});
     for (const [jid, data] of Object.entries(this.users)) {
       this.users[jid] = { ...USER_DEFAULTS, ...data };
@@ -89,10 +95,13 @@ export class Store {
     }
     this.activity = loadJson(this.activityFile, {});
     this.events = loadJson(this.eventsFile, { ...EVENT_DEFAULTS, counters: {}, claimed: [] });
+    this.reminders = loadJson(this.remindersFile, []);
+    this.processedMessages = loadJson(this.processedMessagesFile, []);
     this.stats = loadJson(this.statsFile, { messages: 0, commands: 0, startedAt: Date.now() });
     this.sessions = new Map();
     this.rateLimits = new Map();
     this.saveTimer = null;
+    this.savedSnapshots = {};
     fs.mkdirSync(directory, { recursive: true });
   }
 
@@ -179,7 +188,7 @@ export class Store {
         bank: user.bank || 0,
         debt: user.taxDebt || 0,
         total: Math.max(0, (user.coins || 0) + (user.bank || 0) - (user.taxDebt || 0)),
-        xp: user.xp || 0
+        xp: user.xp || 0,
       }))
       .sort((a, b) => b.total - a.total || b.xp - a.xp)
       .slice(0, limit);
@@ -203,7 +212,12 @@ export class Store {
     if (!groupId || !userId) return;
     if (!this.activity[groupId]) this.activity[groupId] = {};
     const entry = this.activity[groupId][userId] || {
-      userId, name: '', messages: 0, commands: 0, stickers: 0, lastAt: 0
+      userId,
+      name: '',
+      messages: 0,
+      commands: 0,
+      stickers: 0,
+      lastAt: 0,
     };
     const column = type === 'command' ? 'commands' : type === 'sticker' ? 'stickers' : 'messages';
     entry[column] += 1;
@@ -297,25 +311,77 @@ export class Store {
       .slice(0, limit);
   }
 
+  markMessageProcessed(id, now = Date.now(), ttlMs = Math.max(config.maxMessageAge * 6, 30 * 60 * 1000)) {
+    if (!id) return false;
+    this.processedMessages = this.processedMessages.filter((entry) => entry.expiresAt > now);
+    if (this.processedMessages.some((entry) => entry.id === id)) return false;
+    this.processedMessages.push({ id: String(id), expiresAt: now + ttlMs });
+    if (this.processedMessages.length > 5000) {
+      this.processedMessages.splice(0, this.processedMessages.length - 5000);
+    }
+    return true;
+  }
+
+  addReminder({ jid, sender, text, dueAt, mentions = [] }) {
+    const reminder = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      jid,
+      sender,
+      text,
+      dueAt,
+      mentions,
+      createdAt: Date.now(),
+    };
+    this.reminders.push(reminder);
+    return reminder;
+  }
+
+  dueReminders(now = Date.now()) {
+    return this.reminders.filter((reminder) => reminder.dueAt <= now);
+  }
+
+  removeReminder(id) {
+    this.reminders = this.reminders.filter((reminder) => reminder.id !== id);
+  }
+
   save() {
-    const write = (file, data) => {
+    const write = (file, serialized) => {
       const temp = `${file}.tmp`;
-      fs.writeFileSync(temp, JSON.stringify(data, null, 2));
+      fs.writeFileSync(temp, serialized);
       fs.renameSync(temp, file);
     };
+    const targets = {
+      users: [this.usersFile, this.users],
+      groups: [this.groupsFile, this.groups],
+      activity: [this.activityFile, this.activity],
+      events: [this.eventsFile, this.events],
+      reminders: [this.remindersFile, this.reminders],
+      processedMessages: [this.processedMessagesFile, this.processedMessages],
+      stats: [this.statsFile, this.stats],
+    };
     try {
-      write(this.usersFile, this.users);
-      write(this.groupsFile, this.groups);
-      write(this.activityFile, this.activity);
-      write(this.eventsFile, this.events);
-      write(this.statsFile, this.stats);
+      for (const [key, [file, data]] of Object.entries(targets)) {
+        const serialized = JSON.stringify(data, null, 2);
+        if (this.savedSnapshots[key] === serialized) continue;
+        write(file, serialized);
+        this.savedSnapshots[key] = serialized;
+      }
     } catch (error) {
       console.error('Erro ao salvar dados:', error.message);
     }
   }
 
+  pruneRateLimits(now = Date.now(), ttlMs = 10 * 60 * 1000) {
+    for (const [key, entry] of this.rateLimits) {
+      if (now - entry.start > ttlMs) this.rateLimits.delete(key);
+    }
+  }
+
   startAutoSave(intervalMs = 10000) {
-    this.saveTimer = setInterval(() => this.save(), intervalMs);
+    this.saveTimer = setInterval(() => {
+      this.pruneRateLimits();
+      this.save();
+    }, intervalMs);
     this.saveTimer.unref?.();
   }
 

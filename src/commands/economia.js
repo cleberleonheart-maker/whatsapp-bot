@@ -11,7 +11,7 @@ export const ITEMS = [
   { id: 'lenda', type: 'titulo', name: 'Lenda', icon: '👑', price: 2000, title: 'Lenda' },
   { id: 'pocao', type: 'item', name: 'Poção de cura', icon: '🧪', price: 50, key: 'pocao' },
   { id: 'escudo', type: 'item', name: 'Escudo mágico', icon: '🛡️', price: 90, key: 'escudo' },
-  { id: 'amplificador', type: 'item', name: 'Amplificador de XP', icon: '⚡', price: 250, key: 'amplificador' }
+  { id: 'amplificador', type: 'item', name: 'Amplificador de XP', icon: '⚡', price: 250, key: 'amplificador' },
 ];
 
 function findItem(value) {
@@ -32,24 +32,26 @@ export const economiaCommands = [
     name: 'carteira',
     aliases: ['saldo', 'coins', 'moedas'],
     category: 'Economia',
+    emoji: '💳',
     description: 'Ver seu saldo de moedas',
     usage: '!carteira',
     run(ctx) {
       const user = ctx.store.user(ctx.sender);
       return ctx.reply(
         `💰 *Carteira de @${ctx.sender.split('@')[0]}*\n\n` +
-        `Moedas: *${user.coins}*\n` +
-        `XP: ${user.xp} (nível ${user.level})\n` +
-        `Sequência diária: ${user.streak} dia(s)\n` +
-        `Título: ${user.activeTitle || 'nenhum'}\n\n` +
-        `Use \`${ctx.prefix}loja\` para gastar suas moedas.`
+          `Moedas: *${user.coins}*\n` +
+          `XP: ${user.xp} (nível ${user.level})\n` +
+          `Sequência diária: ${user.streak} dia(s)\n` +
+          `Título: ${user.activeTitle || 'nenhum'}\n\n` +
+          `Use \`${ctx.prefix}loja\` para gastar suas moedas.`
       );
-    }
+    },
   },
   {
     name: 'daily',
     aliases: ['diario', 'recompensa'],
     category: 'Economia',
+    emoji: '🎁',
     description: 'Recompensa diária de XP e moedas',
     usage: '!daily',
     run(ctx) {
@@ -67,31 +69,31 @@ export const economiaCommands = [
       const { level, leveledUp } = ctx.store.addXp(ctx.sender, DAILY_XP);
       return ctx.reply(
         `🎁 *Recompensa diária!*\n\n` +
-        `+${DAILY_XP} XP e +${reward} moedas\n` +
-        `Sequência: *${streak} dia(s)*\n` +
-        `Saldo: ${user.coins} moedas | Nível ${level}` +
-        (leveledUp ? '\n🎉 Subiu de nível!' : '') +
-        `\nPróximo resgate: ${formatDate(new Date(now + DAILY_COOLDOWN), ctx.config.timezone)}`,
+          `+${DAILY_XP} XP e +${reward} moedas\n` +
+          `Sequência: *${streak} dia(s)*\n` +
+          `Saldo: ${user.coins} moedas | Nível ${level}` +
+          (leveledUp ? '\n🎉 Subiu de nível!' : '') +
+          `\nPróximo resgate: ${formatDate(new Date(now + DAILY_COOLDOWN), ctx.config.timezone)}`,
         { react: '🎁' }
       );
-    }
+    },
   },
   {
     name: 'loja',
     aliases: ['shop', 'store'],
     category: 'Economia',
+    emoji: '🏪',
     description: 'Ver itens e títulos à venda',
     usage: '!loja',
     run(ctx) {
       const user = ctx.store.user(ctx.sender);
-      const lines = ITEMS.map((item) =>
-        `${item.icon} \`${item.id}\` — ${item.name} — *${item.price} moedas*`);
+      const lines = ITEMS.map((item) => `${item.icon} \`${item.id}\` — ${item.name} — *${item.price} moedas*`);
       return ctx.reply(
         `🛒 *Loja* (saldo: ${user.coins} moedas)\n\n${lines.join('\n')}\n\n` +
-        `Compre com \`${ctx.prefix}comprar <id>\` (ou \`${ctx.prefix}comprar <id> xp\`) ` +
-        `e use títulos com \`${ctx.prefix}titulo <id>\`.`
+          `Compre com \`${ctx.prefix}comprar <id>\` (ou \`${ctx.prefix}comprar <id> xp\`) ` +
+          `e use títulos com \`${ctx.prefix}titulo <id>\`.`
       );
-    }
+    },
   },
   {
     name: 'comprar',
@@ -111,15 +113,17 @@ export const economiaCommands = [
       if (balance < item.price) {
         return ctx.reply(`${useXp ? 'XP' : 'Moedas'} insuficiente(s): você tem ${balance} e precisa de ${item.price}.`);
       }
-      if (useXp) user.xp -= item.price;
-      else ctx.store.spendCoins(ctx.sender, item.price);
+      if (useXp) {
+        user.xp -= item.price;
+        user.level = ctx.store.constructor.levelForXp(user.xp);
+      } else ctx.store.spendCoins(ctx.sender, item.price);
       if (item.type === 'titulo') {
         user.titles.push(item.title);
         return ctx.reply(`✅ Título *${item.title}* comprado! Use \`${ctx.prefix}titulo ${item.id}\` para equipar.`);
       }
       user.inventory[item.key] = (user.inventory[item.key] || 0) + 1;
       return ctx.reply(`✅ ${item.name} adicionado ao seu inventário.`);
-    }
+    },
   },
   {
     name: 'titulo',
@@ -140,7 +144,7 @@ export const economiaCommands = [
       if (!user.titles.includes(title)) return ctx.reply('Você ainda não comprou esse título.');
       user.activeTitle = title;
       return ctx.reply(`👑 Título *${title}* equipado!`);
-    }
+    },
   },
   {
     name: 'apostar',
@@ -163,10 +167,10 @@ export const economiaCommands = [
       if (won) ctx.store.addCoins(ctx.sender, amount * 2);
       return ctx.reply(
         `🎲 A moeda caiu em *${result}*. ${won ? `Você ganhou *${amount}* moedas!` : 'Você perdeu a aposta.'}\n` +
-        `Saldo: ${ctx.store.user(ctx.sender).coins} moedas`,
+          `Saldo: ${ctx.store.user(ctx.sender).coins} moedas`,
         { react: won ? '🎉' : '😢' }
       );
-    }
+    },
   },
   {
     name: 'transferir',
@@ -180,14 +184,14 @@ export const economiaCommands = [
       if (!target || !Number.isFinite(amount) || amount < 1) {
         return ctx.reply(`Use: \`${ctx.prefix}transferir @usuario 50\``);
       }
-      const targetJid = ctx.msg.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0] ||
-        `${target.slice(1)}@s.whatsapp.net`;
+      const targetJid =
+        ctx.msg.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || `${target.slice(1)}@s.whatsapp.net`;
       if (targetJid === ctx.sender) return ctx.reply('Você não pode transferir para si mesmo.');
       if (!ctx.store.spendCoins(ctx.sender, amount)) return ctx.reply('Saldo insuficiente.');
       ctx.store.addCoins(targetJid, amount);
       return ctx.reply(`💸 Você transferiu *${amount} moedas* para @${targetJid.split('@')[0]}.`, {
-        mentions: [targetJid]
+        mentions: [targetJid],
       });
-    }
-  }
+    },
+  },
 ];
